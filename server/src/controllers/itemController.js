@@ -91,20 +91,105 @@ const createItem = async (req, res) => {
 };
 
 /**
- * @desc    Get all lost & found items
+ * @desc    Get all lost & found items with search, filtering, sorting, and pagination
  * @route   GET /api/items
  * @access  Public
  */
 const getItems = async (req, res) => {
   try {
-    const items = await Item.find()
-      .populate('user', 'name email profileImage phone')
-      .sort({ createdAt: -1 });
+    const { search, type, category, status, location, sort, page, limit } = req.query;
+
+    const query = {};
+
+    // Validate type filter if supplied
+    if (type !== undefined && type !== '') {
+      const upperType = type.trim().toUpperCase();
+      if (!['LOST', 'FOUND'].includes(upperType)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid type filter. Must be LOST or FOUND'
+        });
+      }
+      query.type = upperType;
+    }
+
+    // Validate status filter if supplied
+    if (status !== undefined && status !== '') {
+      const upperStatus = status.trim().toUpperCase();
+      if (!['ACTIVE', 'RESOLVED', 'CLAIMED'].includes(upperStatus)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid status filter. Must be ACTIVE, RESOLVED, or CLAIMED'
+        });
+      }
+      query.status = upperStatus;
+    }
+
+    // Filter by category
+    if (category && category.trim()) {
+      query.category = { $regex: new RegExp(`^${category.trim()}$`, 'i') };
+    }
+
+    // Filter by location
+    if (location && location.trim()) {
+      query.location = { $regex: new RegExp(location.trim(), 'i') };
+    }
+
+    // Text search across title, description, location
+    if (search && search.trim()) {
+      const searchRegex = new RegExp(search.trim(), 'i');
+      query.$or = [
+        { title: searchRegex },
+        { description: searchRegex },
+        { location: searchRegex }
+      ];
+    }
+
+    // Handle Pagination
+    let pageNum = parseInt(page, 10);
+    if (isNaN(pageNum) || pageNum < 1) {
+      pageNum = 1;
+    }
+
+    let limitNum = parseInt(limit, 10);
+    if (isNaN(limitNum) || limitNum < 1) {
+      limitNum = 10;
+    } else if (limitNum > 100) {
+      limitNum = 100; // Cap maximum limit to 100
+    }
+
+    const skip = (pageNum - 1) * limitNum;
+
+    // Sorting (default newest items first)
+    let sortOptions = { createdAt: -1 };
+    if (sort === 'oldest') {
+      sortOptions = { createdAt: 1 };
+    } else if (sort === 'newest') {
+      sortOptions = { createdAt: -1 };
+    }
+
+    // Execute query and total count
+    const [total, items] = await Promise.all([
+      Item.countDocuments(query),
+      Item.find(query)
+        .populate('user', 'name email profileImage phone')
+        .sort(sortOptions)
+        .skip(skip)
+        .limit(limitNum)
+    ]);
+
+    const totalPages = Math.ceil(total / limitNum) || 0;
 
     return res.status(200).json({
       success: true,
       message: 'Items fetched successfully',
       count: items.length,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        totalItems: total,
+        totalPages: totalPages
+      },
       data: items
     });
   } catch (error) {
