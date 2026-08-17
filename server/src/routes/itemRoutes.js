@@ -6,13 +6,17 @@ const {
   getItemById,
   updateItem,
   deleteItem,
-  uploadImagesOnly
+  uploadImagesOnly,
+  getMyItems
 } = require('../controllers/itemController');
 const { protect } = require('../middleware/authMiddleware');
 const { handleUpload } = require('../middleware/uploadMiddleware');
 
 // Dedicated image upload route: POST /api/items/upload
 router.post('/upload', protect, handleUpload('images', 5), uploadImagesOnly);
+
+// Authenticated user's items route: GET /api/items/my-items (MUST precede /:id)
+router.get('/my-items', protect, getMyItems);
 
 // /api/items
 router.route('/')

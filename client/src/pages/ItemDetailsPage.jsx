@@ -76,11 +76,12 @@ const ItemDetailsPage = () => {
     fetchItem();
   }, [id]);
 
-  // Determine if logged-in user can manage this item
-  const canManage = isAuthenticated && item && (
-    user?._id === (item.user?._id || item.user) ||
-    user?.role === 'ADMIN'
+  // Ownership flags
+  const isOwner = isAuthenticated && item && (
+    user?._id === (item.user?._id || item.user)
   );
+  const isAdmin = user?.role === 'ADMIN';
+  const canManage = isOwner || isAdmin;
 
   const handleDelete = async () => {
     setDeleting(true);
@@ -151,8 +152,6 @@ const ItemDetailsPage = () => {
 
   if (!item) return null;
 
-  const validImages = (item.images || []).filter((_, idx) => !brokenImages[idx]);
-
   return (
     <div className="page-container">
       <Link to="/items" className="back-link">← Back to Items</Link>
@@ -166,32 +165,108 @@ const ItemDetailsPage = () => {
               <span className={`status-badge ${STATUS_CLASSES[item.status] || ''}`}>{item.status}</span>
             </div>
 
-            {/* Edit / Delete — only shown to owner or ADMIN */}
-            {canManage && (
-              <div className="item-manage-btns">
-                <button
-                  id="edit-item-btn"
-                  className="btn-outline btn-sm"
-                  onClick={() => navigate(`/items/${id}/edit`)}
-                  aria-label="Edit this item"
-                >
-                  ✏️ Edit
-                </button>
-                <button
-                  id="delete-item-btn"
-                  className="btn-danger btn-sm"
-                  onClick={() => setShowDeleteConfirm(true)}
-                  aria-label="Delete this item"
-                  disabled={deleting}
-                >
-                  🗑️ Delete
-                </button>
-              </div>
-            )}
+            {/* Top Action Buttons */}
+            <div className="item-manage-btns">
+              {/* Owner / Admin Management Buttons */}
+              {canManage && (
+                <>
+                  {item.type === 'FOUND' && (
+                    <button
+                      id="view-claims-btn"
+                      className="btn-outline btn-sm"
+                      onClick={() => navigate(`/items/${id}/claims`)}
+                      aria-label="Manage claims for this item"
+                    >
+                      📋 {item.status === 'CLAIMED' ? 'View Claims History' : 'Manage Claims'}
+                    </button>
+                  )}
+                  <button
+                    id="edit-item-btn"
+                    className="btn-outline btn-sm"
+                    onClick={() => navigate(`/items/${id}/edit`)}
+                    aria-label="Edit this item"
+                  >
+                    ✏️ Edit
+                  </button>
+                  <button
+                    id="delete-item-btn"
+                    className="btn-danger btn-sm"
+                    onClick={() => setShowDeleteConfirm(true)}
+                    aria-label="Delete this item"
+                    disabled={deleting}
+                  >
+                    🗑️ Delete
+                  </button>
+                </>
+              )}
+            </div>
           </div>
 
           <h1 className="item-detail-title">{item.title}</h1>
         </div>
+
+        {/* Claim Call-to-Action Section for FOUND Items */}
+        {item.type === 'FOUND' && (
+          <div className="claim-cta-banner">
+            {item.status === 'ACTIVE' && (
+              <>
+                {!isAuthenticated ? (
+                  <div className="claim-cta-content">
+                    <div>
+                      <h3>Is this your lost item?</h3>
+                      <p>Sign in to submit an ownership claim and verify with the finder.</p>
+                    </div>
+                    <button
+                      id="login-to-claim-btn"
+                      className="btn-primary"
+                      onClick={() => navigate('/login', { state: { from: `/items/${id}/claim` } })}
+                    >
+                      Login to Claim →
+                    </button>
+                  </div>
+                ) : !isOwner ? (
+                  <div className="claim-cta-content">
+                    <div>
+                      <h3>Is this your lost item?</h3>
+                      <p>Submit a claim with proof of ownership to contact the finder.</p>
+                    </div>
+                    <button
+                      id="claim-this-item-btn"
+                      className="btn-primary btn-claim"
+                      onClick={() => navigate(`/items/${id}/claim`)}
+                    >
+                      ✋ Claim This Item
+                    </button>
+                  </div>
+                ) : (
+                  <div className="claim-cta-content">
+                    <div>
+                      <h3>You reported finding this item</h3>
+                      <p>Review incoming ownership claims and approve the rightful owner.</p>
+                    </div>
+                    <button
+                      id="owner-manage-claims-btn"
+                      className="btn-outline"
+                      onClick={() => navigate(`/items/${id}/claims`)}
+                    >
+                      📋 Manage Claims →
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+
+            {item.status === 'CLAIMED' && (
+              <div className="item-claimed-banner">
+                <span className="claimed-icon">🎉</span>
+                <div>
+                  <h3>Item Claimed &amp; Resolved</h3>
+                  <p>This item has been successfully returned to its verified owner. New claims are closed.</p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Delete error banner */}
         {deleteError && (

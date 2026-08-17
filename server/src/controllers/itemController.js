@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Item = require('../models/Item');
+const Claim = require('../models/Claim');
 const { uploadToCloudinary, deleteFromCloudinary } = require('../utils/cloudinaryHelper');
 
 /**
@@ -482,6 +483,9 @@ const deleteItem = async (req, res) => {
       await Promise.all(item.images.map((imgUrl) => deleteFromCloudinary(imgUrl)));
     }
 
+    // Delete all associated claims for this item
+    await Claim.deleteMany({ item: item._id });
+
     await item.deleteOne();
 
     return res.status(200).json({
@@ -497,11 +501,82 @@ const deleteItem = async (req, res) => {
   }
 };
 
+/**
+ * @desc    Get current authenticated user's items with pagination and stats
+ * @route   GET /api/items/my-items
+ * @access  Private
+ */
+const getMyItems = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { page, limit } = req.query;
+
+    let pageNum = parseInt(page, 10);
+    if (isNaN(pageNum) || pageNum < 1) pageNum = 1;
+
+    let limitNum = parseInt(limit, 10);
+    if (isNaN(limitNum) || limitNum < 1) limitNum = 6;
+    else if (limitNum > 100) limitNum = 100;
+
+    const skip = (pageNum - 1) * limitNum;
+
+    // Run queries in parallel: total count, paginated items, and status/type stats
+    const [
+      total,
+      items,
+      totalLost,
+      totalFound,
+      totalActive,
+      totalResolvedOrClaimed
+    ] = await Promise.all([
+      Item.countDocuments({ user: userId }),
+      Item.find({ user: userId })
+        .populate('user', 'name email profileImage phone')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNum),
+      Item.countDocuments({ user: userId, type: 'LOST' }),
+      Item.countDocuments({ user: userId, type: 'FOUND' }),
+      Item.countDocuments({ user: userId, status: 'ACTIVE' }),
+      Item.countDocuments({ user: userId, status: { $in: ['RESOLVED', 'CLAIMED'] } })
+    ]);
+
+    const totalPages = Math.ceil(total / limitNum) || 0;
+
+    return res.status(200).json({
+      success: true,
+      message: 'User items fetched successfully',
+      count: items.length,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        totalItems: total,
+        totalPages: totalPages
+      },
+      stats: {
+        totalItems: total,
+        totalLost,
+        totalFound,
+        totalActive,
+        totalResolvedOrClaimed
+      },
+      data: items
+    });
+  } catch (error) {
+    console.error('Get my items error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error fetching user items'
+    });
+  }
+};
+
 module.exports = {
   createItem,
   getItems,
   getItemById,
   updateItem,
   deleteItem,
-  uploadImagesOnly
+  uploadImagesOnly,
+  getMyItems
 };
