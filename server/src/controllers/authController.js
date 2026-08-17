@@ -177,7 +177,38 @@ const loginUser = async (req, res) => {
   }
 };
 
+/**
+ * @desc    Get current authenticated user profile
+ * @route   GET /api/auth/me
+ * @access  Private
+ */
+const getMe = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select('-password');
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'User not found or account no longer exists'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Current user profile fetched successfully',
+      data: user
+    });
+  } catch (error) {
+    console.error('Get profile error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error fetching user profile'
+    });
+  }
+};
+
 module.exports = {
   registerUser,
-  loginUser
+  loginUser,
+  getMe
 };
