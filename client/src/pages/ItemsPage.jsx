@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import ItemCard from '../components/ItemCard';
+import { useAuth } from '../context/AuthContext';
 
 const CATEGORIES = [
   'Electronics',
@@ -24,6 +26,8 @@ const DEFAULT_FILTERS = {
 };
 
 const ItemsPage = () => {
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -125,6 +129,24 @@ const ItemsPage = () => {
           <p className="items-subtitle">
             Browse reported lost and found items from the community.
           </p>
+        </div>
+        <div className="report-btns">
+          <button
+            id="report-lost-btn"
+            className="btn-report btn-report-lost"
+            onClick={() => navigate('/items/create', { state: { type: 'LOST' } })}
+            aria-label="Report a lost item"
+          >
+            🔴 Report Lost Item
+          </button>
+          <button
+            id="report-found-btn"
+            className="btn-report btn-report-found"
+            onClick={() => navigate('/items/create', { state: { type: 'FOUND' } })}
+            aria-label="Report a found item"
+          >
+            🟢 Report Found Item
+          </button>
         </div>
       </div>
 

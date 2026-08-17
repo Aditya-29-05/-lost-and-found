@@ -4,6 +4,7 @@ import HomePage from '../pages/HomePage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import ItemsPage from '../pages/ItemsPage';
+import CreateItemPage from '../pages/CreateItemPage';
 import ItemDetailsPage from '../pages/ItemDetailsPage';
 import DashboardPage from '../pages/DashboardPage';
 import ProtectedRoute from './ProtectedRoute';
@@ -15,12 +16,14 @@ const AppRoutes = () => {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/items" element={<ItemsPage />} />
-      <Route path="/items/:id" element={<ItemDetailsPage />} />
 
-      {/* Protected Routes */}
+      {/* /items/create must be before /items/:id so "create" isn't matched as an :id */}
       <Route element={<ProtectedRoute />}>
+        <Route path="/items/create" element={<CreateItemPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
       </Route>
+
+      <Route path="/items/:id" element={<ItemDetailsPage />} />
     </Routes>
   );
 };
