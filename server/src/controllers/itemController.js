@@ -1,0 +1,305 @@
+const mongoose = require('mongoose');
+const Item = require('../models/Item');
+
+/**
+ * Helper to check valid ObjectId
+ */
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+/**
+ * @desc    Create a new lost/found item
+ * @route   POST /api/items
+ * @access  Private
+ */
+const createItem = async (req, res) => {
+  try {
+    const { title, description, type, category, location, date, images } = req.body;
+
+    // Validation
+    if (!title || !title.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Title is required'
+      });
+    }
+
+    if (!description || !description.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Description is required'
+      });
+    }
+
+    if (!type || !['LOST', 'FOUND'].includes(type.toUpperCase())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Type must be either LOST or FOUND'
+      });
+    }
+
+    if (!category || !category.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Category is required'
+      });
+    }
+
+    if (!location || !location.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Location is required'
+      });
+    }
+
+    // Create item tied strictly to req.user.id
+    const item = await Item.create({
+      title: title.trim(),
+      description: description.trim(),
+      type: type.toUpperCase(),
+      category: category.trim(),
+      location: location.trim(),
+      date: date || Date.now(),
+      images: Array.isArray(images) ? images : [],
+      user: req.user.id
+    });
+
+    const populatedItem = await Item.findById(item._id).populate(
+      'user',
+      'name email profileImage phone'
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: 'Item created successfully',
+      data: populatedItem
+    });
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((val) => val.message);
+      return res.status(400).json({
+        success: false,
+        message: messages.join(', ')
+      });
+    }
+
+    console.error('Create item error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error creating item'
+    });
+  }
+};
+
+/**
+ * @desc    Get all lost & found items
+ * @route   GET /api/items
+ * @access  Public
+ */
+const getItems = async (req, res) => {
+  try {
+    const items = await Item.find()
+      .populate('user', 'name email profileImage phone')
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Items fetched successfully',
+      count: items.length,
+      data: items
+    });
+  } catch (error) {
+    console.error('Get items error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error fetching items'
+    });
+  }
+};
+
+/**
+ * @desc    Get single item by ID
+ * @route   GET /api/items/:id
+ * @access  Public
+ */
+const getItemById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid item ID format'
+      });
+    }
+
+    const item = await Item.findById(id).populate(
+      'user',
+      'name email profileImage phone'
+    );
+
+    if (!item) {
+      return res.status(404).json({
+        success: false,
+        message: 'Item not found'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Item fetched successfully',
+      data: item
+    });
+  } catch (error) {
+    console.error('Get item error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error fetching item'
+    });
+  }
+};
+
+/**
+ * @desc    Update item by ID
+ * @route   PUT /api/items/:id
+ * @access  Private
+ */
+const updateItem = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid item ID format'
+      });
+    }
+
+    let item = await Item.findById(id);
+
+    if (!item) {
+      return res.status(404).json({
+        success: false,
+        message: 'Item not found'
+      });
+    }
+
+    // Ownership or Admin Authorization check
+    if (item.user.toString() !== req.user.id && req.user.role !== 'ADMIN') {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized to update this item'
+      });
+    }
+
+    const { title, description, type, category, location, date, images, status } = req.body;
+
+    // Validate type if provided
+    if (type && !['LOST', 'FOUND'].includes(type.toUpperCase())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Type must be either LOST or FOUND'
+      });
+    }
+
+    // Validate status if provided
+    if (status && !['ACTIVE', 'RESOLVED', 'CLAIMED'].includes(status.toUpperCase())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Status must be ACTIVE, RESOLVED, or CLAIMED'
+      });
+    }
+
+    // Update allowed fields (prevent changing user owner)
+    if (title !== undefined) item.title = title.trim();
+    if (description !== undefined) item.description = description.trim();
+    if (type !== undefined) item.type = type.toUpperCase();
+    if (category !== undefined) item.category = category.trim();
+    if (location !== undefined) item.location = location.trim();
+    if (date !== undefined) item.date = date;
+    if (images !== undefined && Array.isArray(images)) item.images = images;
+    if (status !== undefined) item.status = status.toUpperCase();
+
+    const updatedItem = await item.save();
+
+    const populatedItem = await Item.findById(updatedItem._id).populate(
+      'user',
+      'name email profileImage phone'
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Item updated successfully',
+      data: populatedItem
+    });
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((val) => val.message);
+      return res.status(400).json({
+        success: false,
+        message: messages.join(', ')
+      });
+    }
+
+    console.error('Update item error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error updating item'
+    });
+  }
+};
+
+/**
+ * @desc    Delete item by ID
+ * @route   DELETE /api/items/:id
+ * @access  Private
+ */
+const deleteItem = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid item ID format'
+      });
+    }
+
+    const item = await Item.findById(id);
+
+    if (!item) {
+      return res.status(404).json({
+        success: false,
+        message: 'Item not found'
+      });
+    }
+
+    // Ownership or Admin Authorization check
+    if (item.user.toString() !== req.user.id && req.user.role !== 'ADMIN') {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized to delete this item'
+      });
+    }
+
+    await item.deleteOne();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Item deleted successfully'
+    });
+  } catch (error) {
+    console.error('Delete item error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error deleting item'
+    });
+  }
+};
+
+module.exports = {
+  createItem,
+  getItems,
+  getItemById,
+  updateItem,
+  deleteItem
+};
