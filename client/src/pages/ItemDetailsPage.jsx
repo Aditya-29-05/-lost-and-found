@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 const formatDate = (dateStr) => {
   if (!dateStr) return '—';
   return new Date(dateStr).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
+    year: 'numeric', month: 'long', day: 'numeric'
   });
 };
 
@@ -27,18 +26,26 @@ const TYPE_CLASSES = {
 const ItemDetailsPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
+
   const [item, setItem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
   const [invalidId, setInvalidId] = useState(false);
 
+  // Delete state
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
   useEffect(() => {
-    // Reset state on id change
     setItem(null);
     setError('');
     setNotFound(false);
     setInvalidId(false);
+    setShowDeleteConfirm(false);
+    setDeleteError('');
 
     if (!isValidObjectId(id)) {
       setInvalidId(true);
@@ -52,16 +59,9 @@ const ItemDetailsPage = () => {
         const response = await api.get(`/items/${id}`);
         setItem(response.data.data);
       } catch (err) {
-        if (err.response?.status === 404) {
-          setNotFound(true);
-        } else if (err.response?.status === 400) {
-          setInvalidId(true);
-        } else {
-          setError(
-            err.response?.data?.message ||
-              'Failed to load item details. Please try again.'
-          );
-        }
+        if (err.response?.status === 404) setNotFound(true);
+        else if (err.response?.status === 400) setInvalidId(true);
+        else setError(err.response?.data?.message || 'Failed to load item details. Please try again.');
       } finally {
         setLoading(false);
       }
@@ -70,66 +70,74 @@ const ItemDetailsPage = () => {
     fetchItem();
   }, [id]);
 
-  if (loading) {
-    return (
-      <div className="page-container">
-        <div className="card loading-card">
-          <div className="loading-spinner" aria-label="Loading" />
-          <p className="loading-text">Loading item details…</p>
-        </div>
-      </div>
-    );
-  }
+  // Determine if logged-in user can manage this item
+  const canManage = isAuthenticated && item && (
+    user?._id === (item.user?._id || item.user) ||
+    user?.role === 'ADMIN'
+  );
 
-  if (invalidId) {
-    return (
-      <div className="page-container">
-        <div className="error-card card">
-          <span className="error-icon">❌</span>
-          <h2>Invalid Item ID</h2>
-          <p>The item ID in the URL is not valid.</p>
-          <button className="btn-outline" onClick={() => navigate('/items')}>
-            ← Back to Items
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const handleDelete = async () => {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await api.delete(`/items/${id}`);
+      navigate('/items');
+    } catch (err) {
+      setDeleteError(
+        err.response?.status === 403
+          ? 'You are not authorized to delete this item.'
+          : err.response?.data?.message || 'Failed to delete item. Please try again.'
+      );
+      setDeleting(false);
+      setShowDeleteConfirm(false);
+    }
+  };
 
-  if (notFound) {
-    return (
-      <div className="page-container">
-        <div className="error-card card">
-          <span className="error-icon">🔍</span>
-          <h2>Item Not Found</h2>
-          <p>This item may have been removed or does not exist.</p>
-          <button className="btn-outline" onClick={() => navigate('/items')}>
-            ← Back to Items
-          </button>
-        </div>
+  // ── Loading / error states ──────────────────────────────────────────────────
+  if (loading) return (
+    <div className="page-container">
+      <div className="card loading-card">
+        <div className="loading-spinner" aria-label="Loading" />
+        <p className="loading-text">Loading item details…</p>
       </div>
-    );
-  }
+    </div>
+  );
 
-  if (error) {
-    return (
-      <div className="page-container">
-        <div className="error-card card">
-          <span className="error-icon">⚠️</span>
-          <h2>Something went wrong</h2>
-          <p>{error}</p>
-          <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
-            <button className="btn-outline" onClick={() => window.location.reload()}>
-              Retry
-            </button>
-            <button className="btn-ghost" onClick={() => navigate('/items')}>
-              ← Back to Items
-            </button>
-          </div>
+  if (invalidId) return (
+    <div className="page-container">
+      <div className="error-card card">
+        <span className="error-icon">❌</span>
+        <h2>Invalid Item ID</h2>
+        <p>The item ID in the URL is not valid.</p>
+        <button className="btn-outline" onClick={() => navigate('/items')}>← Back to Items</button>
+      </div>
+    </div>
+  );
+
+  if (notFound) return (
+    <div className="page-container">
+      <div className="error-card card">
+        <span className="error-icon">🔍</span>
+        <h2>Item Not Found</h2>
+        <p>This item may have been removed or does not exist.</p>
+        <button className="btn-outline" onClick={() => navigate('/items')}>← Back to Items</button>
+      </div>
+    </div>
+  );
+
+  if (error) return (
+    <div className="page-container">
+      <div className="error-card card">
+        <span className="error-icon">⚠️</span>
+        <h2>Something went wrong</h2>
+        <p>{error}</p>
+        <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
+          <button className="btn-outline" onClick={() => window.location.reload()}>Retry</button>
+          <button className="btn-ghost" onClick={() => navigate('/items')}>← Back to Items</button>
         </div>
       </div>
-    );
-  }
+    </div>
+  );
 
   if (!item) return null;
 
@@ -138,17 +146,78 @@ const ItemDetailsPage = () => {
       <Link to="/items" className="back-link">← Back to Items</Link>
 
       <div className="item-detail-card card">
+        {/* Header with badges + title + action buttons */}
         <div className="item-detail-header">
-          <div className="item-detail-badges">
-            <span className={`type-badge ${TYPE_CLASSES[item.type] || ''}`}>
-              {item.type}
-            </span>
-            <span className={`status-badge ${STATUS_CLASSES[item.status] || ''}`}>
-              {item.status}
-            </span>
+          <div className="item-detail-top-row">
+            <div className="item-detail-badges">
+              <span className={`type-badge ${TYPE_CLASSES[item.type] || ''}`}>{item.type}</span>
+              <span className={`status-badge ${STATUS_CLASSES[item.status] || ''}`}>{item.status}</span>
+            </div>
+
+            {/* Edit / Delete — only shown to owner or ADMIN */}
+            {canManage && (
+              <div className="item-manage-btns">
+                <button
+                  id="edit-item-btn"
+                  className="btn-outline btn-sm"
+                  onClick={() => navigate(`/items/${id}/edit`)}
+                  aria-label="Edit this item"
+                >
+                  ✏️ Edit
+                </button>
+                <button
+                  id="delete-item-btn"
+                  className="btn-danger btn-sm"
+                  onClick={() => setShowDeleteConfirm(true)}
+                  aria-label="Delete this item"
+                  disabled={deleting}
+                >
+                  🗑️ Delete
+                </button>
+              </div>
+            )}
           </div>
+
           <h1 className="item-detail-title">{item.title}</h1>
         </div>
+
+        {/* Delete error banner */}
+        {deleteError && (
+          <div className="form-error-banner">{deleteError}</div>
+        )}
+
+        {/* Delete confirmation modal */}
+        {showDeleteConfirm && (
+          <div className="delete-confirm-overlay">
+            <div className="delete-confirm-box">
+              <h3>Delete this item?</h3>
+              <p>This action cannot be undone. The item will be permanently removed.</p>
+              <div className="delete-confirm-actions">
+                <button
+                  id="confirm-delete-btn"
+                  className="btn-danger"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                >
+                  {deleting ? (
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <span style={{ width: '14px', height: '14px', border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} />
+                      Deleting…
+                    </span>
+                  ) : 'Yes, Delete'}
+                </button>
+                <button
+                  id="cancel-delete-btn"
+                  className="btn-ghost"
+                  onClick={() => setShowDeleteConfirm(false)}
+                  disabled={deleting}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Images */}
         {item.images && item.images.length > 0 && (
@@ -171,7 +240,7 @@ const ItemDetailsPage = () => {
           <p className="item-detail-desc">{item.description}</p>
         </div>
 
-        {/* Item Meta Grid */}
+        {/* Meta Grid */}
         <div className="detail-grid">
           <div className="detail-field">
             <span className="field-label">Category</span>
@@ -204,9 +273,7 @@ const ItemDetailsPage = () => {
                 <span className="field-label">Email</span>
                 <span className="field-value">
                   {item.user.email ? (
-                    <a href={`mailto:${item.user.email}`} className="auth-link">
-                      {item.user.email}
-                    </a>
+                    <a href={`mailto:${item.user.email}`} className="auth-link">{item.user.email}</a>
                   ) : '—'}
                 </span>
               </div>
