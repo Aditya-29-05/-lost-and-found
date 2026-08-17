@@ -5,19 +5,24 @@ const {
   getItems,
   getItemById,
   updateItem,
-  deleteItem
+  deleteItem,
+  uploadImagesOnly
 } = require('../controllers/itemController');
 const { protect } = require('../middleware/authMiddleware');
+const { handleUpload } = require('../middleware/uploadMiddleware');
+
+// Dedicated image upload route: POST /api/items/upload
+router.post('/upload', protect, handleUpload('images', 5), uploadImagesOnly);
 
 // /api/items
 router.route('/')
-  .post(protect, createItem)
+  .post(protect, handleUpload('images', 5), createItem)
   .get(getItems);
 
 // /api/items/:id
 router.route('/:id')
   .get(getItemById)
-  .put(protect, updateItem)
+  .put(protect, handleUpload('images', 5), updateItem)
   .delete(protect, deleteItem);
 
 module.exports = router;

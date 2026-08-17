@@ -34,6 +34,10 @@ const ItemDetailsPage = () => {
   const [notFound, setNotFound] = useState(false);
   const [invalidId, setInvalidId] = useState(false);
 
+  // Gallery active index
+  const [activeImgIndex, setActiveImgIndex] = useState(0);
+  const [brokenImages, setBrokenImages] = useState({});
+
   // Delete state
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -46,6 +50,8 @@ const ItemDetailsPage = () => {
     setInvalidId(false);
     setShowDeleteConfirm(false);
     setDeleteError('');
+    setActiveImgIndex(0);
+    setBrokenImages({});
 
     if (!isValidObjectId(id)) {
       setInvalidId(true);
@@ -91,6 +97,10 @@ const ItemDetailsPage = () => {
       setDeleting(false);
       setShowDeleteConfirm(false);
     }
+  };
+
+  const handleImageError = (index) => {
+    setBrokenImages((prev) => ({ ...prev, [index]: true }));
   };
 
   // ── Loading / error states ──────────────────────────────────────────────────
@@ -140,6 +150,8 @@ const ItemDetailsPage = () => {
   );
 
   if (!item) return null;
+
+  const validImages = (item.images || []).filter((_, idx) => !brokenImages[idx]);
 
   return (
     <div className="page-container">
@@ -191,7 +203,7 @@ const ItemDetailsPage = () => {
           <div className="delete-confirm-overlay">
             <div className="delete-confirm-box">
               <h3>Delete this item?</h3>
-              <p>This action cannot be undone. The item will be permanently removed.</p>
+              <p>This action cannot be undone. The item and its uploaded images will be permanently removed.</p>
               <div className="delete-confirm-actions">
                 <button
                   id="confirm-delete-btn"
@@ -219,20 +231,55 @@ const ItemDetailsPage = () => {
           </div>
         )}
 
-        {/* Images */}
-        {item.images && item.images.length > 0 && (
-          <div className="item-images">
-            {item.images.map((src, idx) => (
-              <img
-                key={idx}
-                src={src}
-                alt={`${item.title} image ${idx + 1}`}
-                className="item-image"
-                onError={(e) => { e.target.style.display = 'none'; }}
-              />
-            ))}
-          </div>
-        )}
+        {/* ── Image Gallery ──────────────────────────────────────────────────── */}
+        <div className="detail-gallery-container">
+          {item.images && item.images.length > 0 ? (
+            <div className="detail-gallery">
+              {/* Main Featured Image */}
+              <div className="gallery-main-view">
+                {!brokenImages[activeImgIndex] ? (
+                  <img
+                    src={item.images[activeImgIndex]}
+                    alt={`${item.title} view ${activeImgIndex + 1}`}
+                    className="gallery-main-img"
+                    onError={() => handleImageError(activeImgIndex)}
+                  />
+                ) : (
+                  <div className="gallery-broken-placeholder">
+                    <span>⚠️ Image unavailable</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Thumbnails Row */}
+              {item.images.length > 1 && (
+                <div className="gallery-thumbnails">
+                  {item.images.map((imgUrl, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      className={`gallery-thumb-btn ${activeImgIndex === idx ? 'active' : ''}`}
+                      onClick={() => setActiveImgIndex(idx)}
+                      aria-label={`View image ${idx + 1}`}
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={`Thumb ${idx + 1}`}
+                        className="gallery-thumb-img"
+                        onError={() => handleImageError(idx)}
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="detail-no-images">
+              <span className="no-img-icon">🖼️</span>
+              <p>No images uploaded for this item</p>
+            </div>
+          )}
+        </div>
 
         {/* Description */}
         <div className="detail-section">

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
@@ -16,14 +16,18 @@ const CATEGORIES = [
   'Other'
 ];
 
+const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
 const today = () => new Date().toISOString().split('T')[0];
 
 const CreateItemPage = () => {
   const { isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const fileInputRef = useRef(null);
 
-  // Support preselected type via navigation state: navigate('/items/create', { state: { type: 'LOST' } })
+  // Support preselected type via navigation state
   const preselectedType = location.state?.type || '';
 
   const [formData, setFormData] = useState({
@@ -34,6 +38,10 @@ const CreateItemPage = () => {
     location: '',
     date: today()
   });
+
+  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [filePreviews, setFilePreviews] = useState([]);
+  const [imageError, setImageError] = useState('');
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState('');
@@ -46,6 +54,13 @@ const CreateItemPage = () => {
       navigate('/login', { replace: true, state: { from: '/items/create' } });
     }
   }, [authLoading, isAuthenticated, navigate]);
+
+  // Clean up object URLs on unmount or file changes
+  useEffect(() => {
+    return () => {
+      filePreviews.forEach((preview) => URL.revokeObjectURL(preview.url));
+    };
+  }, [filePreviews]);
 
   if (authLoading) {
     return (
@@ -69,6 +84,50 @@ const CreateItemPage = () => {
     setServerError('');
   };
 
+  const handleFileChange = (e) => {
+    setImageError('');
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    if (selectedFiles.length + files.length > 5) {
+      setImageError('You can upload a maximum of 5 images per item.');
+      return;
+    }
+
+    const validNewFiles = [];
+    const newPreviews = [];
+
+    for (const file of files) {
+      if (!ALLOWED_TYPES.includes(file.type.toLowerCase())) {
+        setImageError(`"${file.name}" is not a supported image. Only JPG, PNG, and WEBP are allowed.`);
+        return;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        setImageError(`"${file.name}" is larger than 5MB. Please choose a smaller image.`);
+        return;
+      }
+      validNewFiles.push(file);
+      newPreviews.push({
+        name: file.name,
+        size: (file.size / (1024 * 1024)).toFixed(2),
+        url: URL.createObjectURL(file)
+      });
+    }
+
+    setSelectedFiles((prev) => [...prev, ...validNewFiles]);
+    setFilePreviews((prev) => [...prev, ...newPreviews]);
+
+    // Reset input so user can re-select the same file if desired
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleRemoveFile = (index) => {
+    URL.revokeObjectURL(filePreviews[index].url);
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+    setFilePreviews((prev) => prev.filter((_, i) => i !== index));
+    setImageError('');
+  };
+
   const validate = () => {
     const errors = {};
     if (!formData.title.trim()) errors.title = 'Title is required';
@@ -78,11 +137,8 @@ const CreateItemPage = () => {
     else if (formData.description.trim().length < 5) errors.description = 'Description must be at least 5 characters';
 
     if (!formData.type) errors.type = 'Please select LOST or FOUND';
-
     if (!formData.category.trim()) errors.category = 'Category is required';
-
     if (!formData.location.trim()) errors.location = 'Location is required';
-
     if (!formData.date) errors.date = 'Date is required';
 
     return errors;
@@ -90,8 +146,11 @@ const CreateItemPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return; // Prevent double submission
+
     setServerError('');
     setFieldErrors({});
+    setImageError('');
 
     const errors = validate();
     if (Object.keys(errors).length > 0) {
@@ -101,22 +160,25 @@ const CreateItemPage = () => {
 
     setSubmitting(true);
     try {
-      // Never send user/owner — backend derives it from the JWT
-      const payload = {
-        title: formData.title.trim(),
-        description: formData.description.trim(),
-        type: formData.type,
-        category: formData.category,
-        location: formData.location.trim(),
-        date: formData.date
-      };
+      // Build FormData payload to support file upload
+      const submitData = new FormData();
+      submitData.append('title', formData.title.trim());
+      submitData.append('description', formData.description.trim());
+      submitData.append('type', formData.type);
+      submitData.append('category', formData.category);
+      submitData.append('location', formData.location.trim());
+      submitData.append('date', formData.date);
 
-      const response = await api.post('/items', payload);
+      // Append image files
+      selectedFiles.forEach((file) => {
+        submitData.append('images', file);
+      });
+
+      const response = await api.post('/items', submitData);
       const createdItem = response.data.data;
 
       setSuccess(true);
 
-      // Navigate to the newly created item's detail page after a short delay
       setTimeout(() => {
         navigate(`/items/${createdItem._id}`);
       }, 1200);
@@ -135,7 +197,7 @@ const CreateItemPage = () => {
         <div className="create-success-card card">
           <span className="success-icon">✅</span>
           <h2>Item Reported Successfully!</h2>
-          <p>Your item has been posted. Redirecting to the item page…</p>
+          <p>Your item and images have been saved. Redirecting to the item page…</p>
           <div className="loading-spinner" style={{ marginTop: '0.75rem' }} />
         </div>
       </div>
@@ -159,7 +221,7 @@ const CreateItemPage = () => {
             <div className="form-error-banner">{serverError}</div>
           )}
 
-          {/* Type selector — prominent buttons at the top */}
+          {/* Type selector */}
           <div className="form-group">
             <label>Item Type <span className="required-star">*</span></label>
             <div className="type-selector" role="group" aria-label="Item type">
@@ -296,6 +358,62 @@ const CreateItemPage = () => {
             {fieldErrors.date && <span className="field-error">{fieldErrors.date}</span>}
           </div>
 
+          {/* ── Image Upload Section ────────────────────────────────────────── */}
+          <div className="form-group">
+            <label>
+              Item Images <span className="optional">(optional, up to 5 images, max 5MB each)</span>
+            </label>
+
+            <div className="image-upload-dropzone">
+              <input
+                ref={fileInputRef}
+                type="file"
+                id="images-input"
+                name="images"
+                accept=".jpg,.jpeg,.png,.webp"
+                multiple
+                onChange={handleFileChange}
+                disabled={submitting || selectedFiles.length >= 5}
+                className="hidden-file-input"
+              />
+              <label htmlFor="images-input" className="upload-dropzone-label">
+                <span className="upload-icon">📷</span>
+                <span className="upload-prompt-text">
+                  {selectedFiles.length >= 5
+                    ? 'Maximum 5 images reached'
+                    : 'Click to select or drag images (JPG, PNG, WEBP)'}
+                </span>
+                <span className="upload-subtext">Max 5MB per image</span>
+              </label>
+            </div>
+
+            {imageError && <span className="field-error">{imageError}</span>}
+
+            {/* Selected Image Previews */}
+            {filePreviews.length > 0 && (
+              <div className="upload-previews-grid">
+                {filePreviews.map((file, idx) => (
+                  <div key={idx} className="preview-card">
+                    <img src={file.url} alt={file.name} className="preview-img" />
+                    <div className="preview-info">
+                      <span className="preview-name">{file.name}</span>
+                      <span className="preview-size">{file.size} MB</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="preview-remove-btn"
+                      onClick={() => handleRemoveFile(idx)}
+                      disabled={submitting}
+                      aria-label={`Remove ${file.name}`}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Submit */}
           <div className="create-item-actions">
             <button
@@ -316,7 +434,7 @@ const CreateItemPage = () => {
                       display: 'inline-block'
                     }}
                   />
-                  Submitting…
+                  {selectedFiles.length > 0 ? 'Uploading images & submitting…' : 'Submitting…'}
                 </span>
               ) : (
                 `Submit ${formData.type ? (formData.type === 'LOST' ? 'Lost' : 'Found') : ''} Item Report`

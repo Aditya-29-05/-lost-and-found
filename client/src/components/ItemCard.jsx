@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const STATUS_CLASSES = {
@@ -23,16 +23,40 @@ const formatDate = (dateStr) => {
 
 const ItemCard = ({ item }) => {
   const navigate = useNavigate();
+  const [imgError, setImgError] = useState(false);
 
   if (!item) return null;
 
   const descPreview =
-    item.description && item.description.length > 100
-      ? item.description.slice(0, 100) + '…'
+    item.description && item.description.length > 90
+      ? item.description.slice(0, 90) + '…'
       : item.description;
+
+  const hasImage = item.images && item.images.length > 0 && !imgError;
+  const firstImage = hasImage ? item.images[0] : null;
 
   return (
     <div className="item-card">
+      {/* Thumbnail or placeholder */}
+      <div className="item-card-media" onClick={() => navigate(`/items/${item._id}`)}>
+        {firstImage ? (
+          <img
+            src={firstImage}
+            alt={item.title}
+            className="item-card-img"
+            onError={() => setImgError(true)}
+            loading="lazy"
+          />
+        ) : (
+          <div className="item-card-img-placeholder">
+            <span className="placeholder-icon">
+              {item.type === 'LOST' ? '🔍' : '📦'}
+            </span>
+            <span className="placeholder-text">{item.category || 'No Image'}</span>
+          </div>
+        )}
+      </div>
+
       <div className="item-card-header">
         <span className={`type-badge ${TYPE_CLASSES[item.type] || ''}`}>
           {item.type}

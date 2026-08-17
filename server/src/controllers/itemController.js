@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Item = require('../models/Item');
+const { uploadToCloudinary, deleteFromCloudinary } = require('../utils/cloudinaryHelper');
 
 /**
  * Helper to check valid ObjectId
@@ -7,7 +8,40 @@ const Item = require('../models/Item');
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 /**
- * @desc    Create a new lost/found item
+ * @desc    Upload standalone images to Cloudinary
+ * @route   POST /api/items/upload
+ * @access  Private
+ */
+const uploadImagesOnly = async (req, res) => {
+  try {
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No image files provided'
+      });
+    }
+
+    const uploadPromises = req.files.map((file) =>
+      uploadToCloudinary(file.buffer, file.originalname)
+    );
+    const uploadedUrls = await Promise.all(uploadPromises);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Images uploaded successfully',
+      data: uploadedUrls
+    });
+  } catch (error) {
+    console.error('Image upload error:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Server error uploading images to Cloudinary'
+    });
+  }
+};
+
+/**
+ * @desc    Create a new lost/found item (with optional image upload)
  * @route   POST /api/items
  * @access  Private
  */
@@ -51,6 +85,31 @@ const createItem = async (req, res) => {
       });
     }
 
+    // Process image uploads if files are attached via multipart/form-data
+    let finalImages = [];
+
+    if (req.files && req.files.length > 0) {
+      const uploadPromises = req.files.map((file) =>
+        uploadToCloudinary(file.buffer, file.originalname)
+      );
+      const uploadedUrls = await Promise.all(uploadPromises);
+      finalImages = finalImages.concat(uploadedUrls);
+    }
+
+    // Also support images passed in body as array or JSON string
+    if (images) {
+      try {
+        const parsedImages = typeof images === 'string' ? JSON.parse(images) : images;
+        if (Array.isArray(parsedImages)) {
+          finalImages = finalImages.concat(parsedImages);
+        }
+      } catch {
+        if (typeof images === 'string' && images.trim()) {
+          finalImages.push(images.trim());
+        }
+      }
+    }
+
     // Create item tied strictly to req.user.id
     const item = await Item.create({
       title: title.trim(),
@@ -59,7 +118,7 @@ const createItem = async (req, res) => {
       category: category.trim(),
       location: location.trim(),
       date: date || Date.now(),
-      images: Array.isArray(images) ? images : [],
+      images: finalImages,
       user: req.user.id
     });
 
@@ -85,7 +144,7 @@ const createItem = async (req, res) => {
     console.error('Create item error:', error);
     return res.status(500).json({
       success: false,
-      message: 'Server error creating item'
+      message: error.message || 'Server error creating item'
     });
   }
 };
@@ -155,7 +214,7 @@ const getItems = async (req, res) => {
     if (isNaN(limitNum) || limitNum < 1) {
       limitNum = 10;
     } else if (limitNum > 100) {
-      limitNum = 100; // Cap maximum limit to 100
+      limitNum = 100;
     }
 
     const skip = (pageNum - 1) * limitNum;
@@ -244,7 +303,7 @@ const getItemById = async (req, res) => {
 };
 
 /**
- * @desc    Update item by ID
+ * @desc    Update item by ID (with optional image upload / deletion)
  * @route   PUT /api/items/:id
  * @access  Private
  */
@@ -276,7 +335,17 @@ const updateItem = async (req, res) => {
       });
     }
 
-    const { title, description, type, category, location, date, images, status } = req.body;
+    const {
+      title,
+      description,
+      type,
+      category,
+      location,
+      date,
+      images,
+      existingImages,
+      status
+    } = req.body;
 
     // Validate type if provided
     if (type && !['LOST', 'FOUND'].includes(type.toUpperCase())) {
@@ -301,8 +370,50 @@ const updateItem = async (req, res) => {
     if (category !== undefined) item.category = category.trim();
     if (location !== undefined) item.location = location.trim();
     if (date !== undefined) item.date = date;
-    if (images !== undefined && Array.isArray(images)) item.images = images;
     if (status !== undefined) item.status = status.toUpperCase();
+
+    // ── Handle Images ──────────────────────────────────────────────────────────
+    // 1. Upload any newly provided files to Cloudinary
+    let newUploadedUrls = [];
+    if (req.files && req.files.length > 0) {
+      const uploadPromises = req.files.map((file) =>
+        uploadToCloudinary(file.buffer, file.originalname)
+      );
+      newUploadedUrls = await Promise.all(uploadPromises);
+    }
+
+    // 2. Handle existingImages (images retained from frontend)
+    if (existingImages !== undefined) {
+      let keptUrls = [];
+      try {
+        keptUrls = typeof existingImages === 'string'
+          ? JSON.parse(existingImages)
+          : (Array.isArray(existingImages) ? existingImages : []);
+      } catch {
+        keptUrls = typeof existingImages === 'string' ? [existingImages] : [];
+      }
+
+      // Identify removed images and delete from Cloudinary safely
+      const removedImages = item.images.filter((imgUrl) => !keptUrls.includes(imgUrl));
+      if (removedImages.length > 0) {
+        await Promise.all(removedImages.map((imgUrl) => deleteFromCloudinary(imgUrl)));
+      }
+
+      item.images = [...keptUrls, ...newUploadedUrls];
+    } else if (images !== undefined) {
+      // If images is directly supplied (e.g. JSON API test)
+      let parsedImages = images;
+      try {
+        if (typeof images === 'string') parsedImages = JSON.parse(images);
+      } catch {}
+      
+      if (Array.isArray(parsedImages)) {
+        item.images = [...parsedImages, ...newUploadedUrls];
+      }
+    } else if (newUploadedUrls.length > 0) {
+      // If only new files were added without specifying existingImages
+      item.images = [...item.images, ...newUploadedUrls];
+    }
 
     const updatedItem = await item.save();
 
@@ -328,13 +439,13 @@ const updateItem = async (req, res) => {
     console.error('Update item error:', error);
     return res.status(500).json({
       success: false,
-      message: 'Server error updating item'
+      message: error.message || 'Server error updating item'
     });
   }
 };
 
 /**
- * @desc    Delete item by ID
+ * @desc    Delete item by ID (and delete its Cloudinary images)
  * @route   DELETE /api/items/:id
  * @access  Private
  */
@@ -366,6 +477,11 @@ const deleteItem = async (req, res) => {
       });
     }
 
+    // Delete associated images from Cloudinary
+    if (item.images && item.images.length > 0) {
+      await Promise.all(item.images.map((imgUrl) => deleteFromCloudinary(imgUrl)));
+    }
+
     await item.deleteOne();
 
     return res.status(200).json({
@@ -386,5 +502,6 @@ module.exports = {
   getItems,
   getItemById,
   updateItem,
-  deleteItem
+  deleteItem,
+  uploadImagesOnly
 };

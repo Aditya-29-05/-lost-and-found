@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
@@ -7,6 +7,9 @@ const CATEGORIES = [
   'Electronics', 'Clothing', 'Accessories', 'Documents',
   'Bags', 'Keys', 'Jewellery', 'Books', 'Sports', 'Other'
 ];
+
+const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 const isValidObjectId = (id) => /^[a-f\d]{24}$/i.test(id);
 
@@ -23,6 +26,7 @@ const EditItemPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const fileInputRef = useRef(null);
 
   const [item, setItem] = useState(null);
   const [fetchLoading, setFetchLoading] = useState(true);
@@ -35,6 +39,14 @@ const EditItemPage = () => {
     title: '', description: '', type: '', category: '',
     location: '', date: '', status: ''
   });
+
+  // Existing images saved on Cloudinary
+  const [existingImages, setExistingImages] = useState([]);
+  // Newly selected files to upload
+  const [newFiles, setNewFiles] = useState([]);
+  const [newFilePreviews, setNewFilePreviews] = useState([]);
+  const [imageError, setImageError] = useState('');
+
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -45,6 +57,13 @@ const EditItemPage = () => {
       navigate('/login', { replace: true, state: { from: `/items/${id}/edit` } });
     }
   }, [authLoading, isAuthenticated, navigate, id]);
+
+  // Clean up object URLs
+  useEffect(() => {
+    return () => {
+      newFilePreviews.forEach((preview) => URL.revokeObjectURL(preview.url));
+    };
+  }, [newFilePreviews]);
 
   // Fetch existing item data
   useEffect(() => {
@@ -67,7 +86,7 @@ const EditItemPage = () => {
         const response = await api.get(`/items/${id}`);
         const fetchedItem = response.data.data;
 
-        // Client-side ownership check (backend also enforces this)
+        // Client-side ownership check
         const ownerId = fetchedItem.user?._id || fetchedItem.user;
         const isOwner = user?._id === ownerId;
         const isAdmin = user?.role === 'ADMIN';
@@ -88,6 +107,7 @@ const EditItemPage = () => {
           date: toDateInputValue(fetchedItem.date),
           status: fetchedItem.status || 'ACTIVE'
         });
+        setExistingImages(fetchedItem.images || []);
       } catch (err) {
         if (err.response?.status === 404) setNotFound(true);
         else if (err.response?.status === 400) setInvalidId(true);
@@ -107,6 +127,54 @@ const EditItemPage = () => {
     setServerError('');
   };
 
+  const handleFileChange = (e) => {
+    setImageError('');
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const totalImagesCount = existingImages.length + newFiles.length + files.length;
+    if (totalImagesCount > 5) {
+      setImageError('You can have a maximum of 5 images per item.');
+      return;
+    }
+
+    const validNewFiles = [];
+    const newPreviews = [];
+
+    for (const file of files) {
+      if (!ALLOWED_TYPES.includes(file.type.toLowerCase())) {
+        setImageError(`"${file.name}" is not a supported image. Only JPG, PNG, and WEBP are allowed.`);
+        return;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        setImageError(`"${file.name}" is larger than 5MB. Please choose a smaller image.`);
+        return;
+      }
+      validNewFiles.push(file);
+      newPreviews.push({
+        name: file.name,
+        size: (file.size / (1024 * 1024)).toFixed(2),
+        url: URL.createObjectURL(file)
+      });
+    }
+
+    setNewFiles((prev) => [...prev, ...validNewFiles]);
+    setNewFilePreviews((prev) => [...prev, ...newPreviews]);
+
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleRemoveExistingImage = (index) => {
+    setExistingImages((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleRemoveNewFile = (index) => {
+    URL.revokeObjectURL(newFilePreviews[index].url);
+    setNewFiles((prev) => prev.filter((_, i) => i !== index));
+    setNewFilePreviews((prev) => prev.filter((_, i) => i !== index));
+    setImageError('');
+  };
+
   const validate = () => {
     const errors = {};
     if (!formData.title.trim()) errors.title = 'Title is required';
@@ -123,8 +191,11 @@ const EditItemPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+
     setServerError('');
     setFieldErrors({});
+    setImageError('');
 
     const errors = validate();
     if (Object.keys(errors).length > 0) {
@@ -134,16 +205,25 @@ const EditItemPage = () => {
 
     setSubmitting(true);
     try {
-      // Never send user/owner — backend enforces ownership from JWT
-      await api.put(`/items/${id}`, {
-        title: formData.title.trim(),
-        description: formData.description.trim(),
-        type: formData.type,
-        category: formData.category,
-        location: formData.location.trim(),
-        date: formData.date,
-        status: formData.status
+      // Build FormData to send updated fields, kept existingImages, and new image files
+      const submitData = new FormData();
+      submitData.append('title', formData.title.trim());
+      submitData.append('description', formData.description.trim());
+      submitData.append('type', formData.type);
+      submitData.append('category', formData.category);
+      submitData.append('location', formData.location.trim());
+      submitData.append('date', formData.date);
+      submitData.append('status', formData.status);
+
+      // Pass existingImages as JSON string
+      submitData.append('existingImages', JSON.stringify(existingImages));
+
+      // Append new image files
+      newFiles.forEach((file) => {
+        submitData.append('images', file);
       });
+
+      await api.put(`/items/${id}`, submitData);
       navigate(`/items/${id}`);
     } catch (err) {
       if (err.response?.status === 403) {
@@ -217,6 +297,8 @@ const EditItemPage = () => {
 
   if (!item) return null;
 
+  const totalCurrentImages = existingImages.length + newFiles.length;
+
   // ── Edit form ───────────────────────────────────────────────────────────────
   return (
     <div className="page-container">
@@ -225,7 +307,7 @@ const EditItemPage = () => {
       <div className="create-item-card card">
         <div className="create-item-header">
           <h1>Edit Item</h1>
-          <p className="items-subtitle">Update the details of your reported item.</p>
+          <p className="items-subtitle">Update the details and images of your reported item.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="create-item-form" noValidate>
@@ -357,6 +439,90 @@ const EditItemPage = () => {
             {fieldErrors.date && <span className="field-error">{fieldErrors.date}</span>}
           </div>
 
+          {/* ── Image Management Section ────────────────────────────────────── */}
+          <div className="form-group">
+            <label>
+              Item Images <span className="optional">(max 5 images total)</span>
+            </label>
+
+            {/* Existing Images */}
+            {existingImages.length > 0 && (
+              <div className="existing-images-section">
+                <span className="existing-images-title">Current Images:</span>
+                <div className="upload-previews-grid">
+                  {existingImages.map((imgUrl, idx) => (
+                    <div key={idx} className="preview-card">
+                      <img src={imgUrl} alt={`Current ${idx + 1}`} className="preview-img" />
+                      <button
+                        type="button"
+                        className="preview-remove-btn"
+                        onClick={() => handleRemoveExistingImage(idx)}
+                        disabled={submitting}
+                        aria-label={`Remove image ${idx + 1}`}
+                        title="Remove image"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Add New Images Input */}
+            {totalCurrentImages < 5 && (
+              <div className="image-upload-dropzone" style={{ marginTop: '0.75rem' }}>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  id="edit-images-input"
+                  name="images"
+                  accept=".jpg,.jpeg,.png,.webp"
+                  multiple
+                  onChange={handleFileChange}
+                  disabled={submitting}
+                  className="hidden-file-input"
+                />
+                <label htmlFor="edit-images-input" className="upload-dropzone-label">
+                  <span className="upload-icon">📷</span>
+                  <span className="upload-prompt-text">
+                    Add more images ({5 - totalCurrentImages} remaining)
+                  </span>
+                  <span className="upload-subtext">JPG, PNG, WEBP (Max 5MB)</span>
+                </label>
+              </div>
+            )}
+
+            {imageError && <span className="field-error">{imageError}</span>}
+
+            {/* New Files Previews */}
+            {newFilePreviews.length > 0 && (
+              <div style={{ marginTop: '0.75rem' }}>
+                <span className="existing-images-title">New Images to Upload:</span>
+                <div className="upload-previews-grid">
+                  {newFilePreviews.map((file, idx) => (
+                    <div key={idx} className="preview-card">
+                      <img src={file.url} alt={file.name} className="preview-img" />
+                      <div className="preview-info">
+                        <span className="preview-name">{file.name}</span>
+                        <span className="preview-size">{file.size} MB</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="preview-remove-btn"
+                        onClick={() => handleRemoveNewFile(idx)}
+                        disabled={submitting}
+                        aria-label={`Remove ${file.name}`}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Actions */}
           <div className="create-item-actions">
             <button
@@ -368,7 +534,7 @@ const EditItemPage = () => {
               {submitting ? (
                 <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}>
                   <span style={{ width: '16px', height: '16px', border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} />
-                  Saving…
+                  {newFiles.length > 0 ? 'Uploading & saving…' : 'Saving…'}
                 </span>
               ) : 'Save Changes'}
             </button>
