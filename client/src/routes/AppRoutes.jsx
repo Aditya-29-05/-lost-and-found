@@ -6,6 +6,7 @@ import RegisterPage from '../pages/RegisterPage';
 import ItemsPage from '../pages/ItemsPage';
 import ItemDetailsPage from '../pages/ItemDetailsPage';
 import DashboardPage from '../pages/DashboardPage';
+import ProtectedRoute from './ProtectedRoute';
 
 const AppRoutes = () => {
   return (
@@ -15,7 +16,11 @@ const AppRoutes = () => {
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/items" element={<ItemsPage />} />
       <Route path="/items/:id" element={<ItemDetailsPage />} />
-      <Route path="/dashboard" element={<DashboardPage />} />
+
+      {/* Protected Routes */}
+      <Route element={<ProtectedRoute />}>
+        <Route path="/dashboard" element={<DashboardPage />} />
+      </Route>
     </Routes>
   );
 };
