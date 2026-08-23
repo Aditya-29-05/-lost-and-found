@@ -10,6 +10,7 @@ import CreateClaimPage from '../pages/CreateClaimPage';
 import ItemClaimsPage from '../pages/ItemClaimsPage';
 import ItemDetailsPage from '../pages/ItemDetailsPage';
 import DashboardPage from '../pages/DashboardPage';
+import MessagesPage from '../pages/MessagesPage';
 import ProtectedRoute from './ProtectedRoute';
 
 const AppRoutes = () => {
@@ -31,6 +32,8 @@ const AppRoutes = () => {
         <Route path="/items/:id/claim" element={<CreateClaimPage />} />
         <Route path="/items/:id/claims" element={<ItemClaimsPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/messages" element={<MessagesPage />} />
+        <Route path="/messages/:conversationId" element={<MessagesPage />} />
       </Route>
 
       <Route path="/items/:id" element={<ItemDetailsPage />} />

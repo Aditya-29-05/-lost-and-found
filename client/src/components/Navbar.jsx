@@ -1,9 +1,11 @@
 import React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useSocket } from '../context/SocketContext';
 
 const Navbar = () => {
   const { isAuthenticated, user, logout } = useAuth();
+  const { unreadCount } = useSocket();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -27,6 +29,10 @@ const Navbar = () => {
 
           {isAuthenticated ? (
             <>
+              <NavLink to="/messages" className={({ isActive }) => (isActive ? 'nav-link active nav-messages-link' : 'nav-link nav-messages-link')}>
+                💬 Messages
+                {unreadCount > 0 && <span className="nav-badge">{unreadCount}</span>}
+              </NavLink>
               <NavLink to="/dashboard" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
                 Dashboard
               </NavLink>

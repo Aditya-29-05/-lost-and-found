@@ -43,6 +43,28 @@ const ItemDetailsPage = () => {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
+  // Chat initiation state
+  const [startingChat, setStartingChat] = useState(false);
+  const [chatError, setChatError] = useState('');
+
+  const handleStartChat = async () => {
+    if (!isAuthenticated) {
+      navigate('/login', { state: { from: `/items/${id}` } });
+      return;
+    }
+    setStartingChat(true);
+    setChatError('');
+    try {
+      const res = await api.post('/chat/conversations', { itemId: id });
+      navigate(`/messages/${res.data.data._id}`);
+    } catch (err) {
+      setChatError(
+        err.response?.data?.message || 'Failed to start chat. Please try again.'
+      );
+      setStartingChat(false);
+    }
+  };
+
   useEffect(() => {
     setItem(null);
     setError('');
@@ -167,6 +189,18 @@ const ItemDetailsPage = () => {
 
             {/* Top Action Buttons */}
             <div className="item-manage-btns">
+              {!isOwner && (
+                <button
+                  id="message-poster-btn"
+                  className="btn-primary btn-sm"
+                  onClick={handleStartChat}
+                  disabled={startingChat}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+                >
+                  {startingChat ? 'Starting Chat…' : `💬 Message ${item.type === 'FOUND' ? 'Finder' : 'Owner'}`}
+                </button>
+              )}
+
               {/* Owner / Admin Management Buttons */}
               {canManage && (
                 <>
@@ -201,6 +235,8 @@ const ItemDetailsPage = () => {
               )}
             </div>
           </div>
+
+          {chatError && <div className="form-error-banner" style={{ margin: '0.75rem 0' }}>{chatError}</div>}
 
           <h1 className="item-detail-title">{item.title}</h1>
         </div>
@@ -385,7 +421,18 @@ const ItemDetailsPage = () => {
         {/* Owner / Contact Info */}
         {item.user && (
           <div className="detail-section">
-            <h2>Reported By</h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <h2 style={{ margin: 0 }}>Reported By</h2>
+              {!isOwner && (
+                <button
+                  className="btn-primary btn-sm"
+                  onClick={handleStartChat}
+                  disabled={startingChat}
+                >
+                  {startingChat ? 'Starting Chat…' : `💬 Send Direct Message`}
+                </button>
+              )}
+            </div>
             <div className="detail-grid">
               <div className="detail-field">
                 <span className="field-label">Name</span>
