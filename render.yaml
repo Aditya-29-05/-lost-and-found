@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: lost-and-found-api
+    runtime: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: MONGO_URI
+        value: mongodb+srv://aadityapatil123it_db_user:H4UyTtSWa3VtoWQM@lostfoundcluster.oytvick.mongodb.net/lostfound?retryWrites=true&w=majority
+      - key: JWT_SECRET
+        value: supersecretjwtkey_lostfound_2026
+      - key: CLIENT_URL
+        value: http://localhost:5173
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
