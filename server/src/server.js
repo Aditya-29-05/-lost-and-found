@@ -38,7 +38,14 @@ app.use(
 // Body Parsers
 app.use(express.json());
 
-// Health Check Endpoint (Public)
+// Root & Health Check Endpoints (Public)
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Lost & Found API is live and running'
+  });
+});
+
 app.get('/api/health', (req, res) => {
   res.status(200).json({
     success: true,
