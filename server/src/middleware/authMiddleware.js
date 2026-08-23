@@ -25,7 +25,9 @@ const protect = (req, res, next) => {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
       // Attach user id and role from token payload to request object
+      // Use both _id and id for compatibility with all controllers
       req.user = {
+        _id: decoded.id,
         id: decoded.id,
         role: decoded.role
       };
