@@ -13,7 +13,7 @@ connectDB();
 
 // Production-Safe CORS Configuration
 const allowedOrigins = [
-  process.env.CLIENT_URL,
+  process.env.CLIENT_URL ? process.env.CLIENT_URL.replace(/\/$/, '') : null,
   'http://localhost:5173',
   'http://127.0.0.1:5173'
 ].filter(Boolean);
@@ -24,7 +24,15 @@ app.use(
       // Allow requests with no origin (like mobile apps, Postman, curl, or server-to-server)
       if (!origin) return callback(null, true);
 
-      if (allowedOrigins.includes(origin)) {
+      const normalizedOrigin = origin.replace(/\/$/, '');
+
+      // Allow if matches allowedOrigins, ends with vercel.app, or matches localhost
+      if (
+        allowedOrigins.includes(normalizedOrigin) ||
+        normalizedOrigin.endsWith('.vercel.app') ||
+        normalizedOrigin.includes('localhost') ||
+        normalizedOrigin.includes('127.0.0.1')
+      ) {
         return callback(null, true);
       }
       return callback(new Error('Not allowed by CORS'));
