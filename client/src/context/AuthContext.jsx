@@ -63,6 +63,19 @@ export const AuthProvider = ({ children }) => {
     return response.data;
   }, []);
 
+  const googleLogin = useCallback(async (credential) => {
+    const response = await api.post('/auth/google', { credential });
+    const { token, user: userData } = response.data.data;
+
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(userData));
+
+    setUser(userData);
+    setIsAuthenticated(true);
+
+    return response.data;
+  }, []);
+
   const logout = useCallback(() => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
@@ -82,6 +95,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated,
     register,
     login,
+    googleLogin,
     logout,
     getCurrentUser
   };

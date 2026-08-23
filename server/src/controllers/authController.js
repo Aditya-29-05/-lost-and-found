@@ -207,8 +207,106 @@ const getMe = async (req, res) => {
   }
 };
 
+const { OAuth2Client } = require('google-auth-library');
+const googleClient = new OAuth2Client(
+  process.env.GOOGLE_CLIENT_ID || '148631144372-av97bt43rtgvo82ru2qt7dl5v8j4i6hi.apps.googleusercontent.com'
+);
+
+/**
+ * @desc    Authenticate user with Google OAuth Credential
+ * @route   POST /api/auth/google
+ * @access  Public
+ */
+const googleAuth = async (req, res) => {
+  try {
+    const { credential } = req.body;
+
+    if (!credential) {
+      return res.status(400).json({
+        success: false,
+        message: 'Google credential token is required'
+      });
+    }
+
+    const clientId =
+      process.env.GOOGLE_CLIENT_ID || '148631144372-av97bt43rtgvo82ru2qt7dl5v8j4i6hi.apps.googleusercontent.com';
+
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: clientId
+    });
+
+    const payload = ticket.getPayload();
+    if (!payload || !payload.email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid Google token'
+      });
+    }
+
+    const { sub: googleId, email, name, picture } = payload;
+    const normalizedEmail = email.trim().toLowerCase();
+
+    let user = await User.findOne({ email: normalizedEmail });
+
+    if (user) {
+      // Link googleId and profile image if missing
+      let updated = false;
+      if (!user.googleId) {
+        user.googleId = googleId;
+        updated = true;
+      }
+      if (!user.profileImage && picture) {
+        user.profileImage = picture;
+        updated = true;
+      }
+      if (updated) {
+        await user.save();
+      }
+    } else {
+      // Register new user via Google
+      user = await User.create({
+        name: name || normalizedEmail.split('@')[0],
+        email: normalizedEmail,
+        googleId,
+        profileImage: picture || '',
+        role: 'USER'
+      });
+    }
+
+    const token = generateToken(user._id, user.role);
+
+    const userResponse = {
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      profileImage: user.profileImage,
+      phone: user.phone || '',
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt
+    };
+
+    return res.status(200).json({
+      success: true,
+      message: 'Google authentication successful',
+      data: {
+        token,
+        user: userResponse
+      }
+    });
+  } catch (error) {
+    console.error('Google auth verification error:', error);
+    return res.status(401).json({
+      success: false,
+      message: 'Google authentication failed or expired. Please try again.'
+    });
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
+  googleAuth,
   getMe
 };
