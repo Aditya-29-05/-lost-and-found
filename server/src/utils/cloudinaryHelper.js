@@ -33,15 +33,15 @@ const extractPublicId = (imageUrl) => {
  */
 const uploadToCloudinary = (buffer, filename = '') => {
   return new Promise((resolve, reject) => {
-    // Check if Cloudinary credentials are provided
-    if (
-      !process.env.CLOUDINARY_CLOUD_NAME ||
-      !process.env.CLOUDINARY_API_KEY ||
-      !process.env.CLOUDINARY_API_SECRET
-    ) {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME ? process.env.CLOUDINARY_CLOUD_NAME.trim() : '';
+    const apiKey = process.env.CLOUDINARY_API_KEY ? process.env.CLOUDINARY_API_KEY.trim() : '';
+    const apiSecret = process.env.CLOUDINARY_API_SECRET ? process.env.CLOUDINARY_API_SECRET.trim() : '';
+
+    // Check if Cloudinary credentials are provided and non-empty
+    if (!cloudName || !apiKey || !apiSecret) {
       return reject(
         new Error(
-          'Cloudinary is not configured. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in server/.env'
+          'Cloudinary is not configured. Please add your CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET to server/.env (or submit the item without uploading photos).'
         )
       );
     }
@@ -55,6 +55,11 @@ const uploadToCloudinary = (buffer, filename = '') => {
       (error, result) => {
         if (error) {
           console.error('Cloudinary upload stream error:', error.message || error);
+          if (error.message && (error.message.includes('API key') || error.message.includes('api_key'))) {
+            return reject(
+              new Error('Invalid Cloudinary API Key. Please verify your Cloudinary credentials in server/.env.')
+            );
+          }
           return reject(error);
         }
         resolve(result.secure_url);
