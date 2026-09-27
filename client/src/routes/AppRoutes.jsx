@@ -10,7 +10,10 @@ import CreateClaimPage from '../pages/CreateClaimPage';
 import ItemClaimsPage from '../pages/ItemClaimsPage';
 import ItemDetailsPage from '../pages/ItemDetailsPage';
 import DashboardPage from '../pages/DashboardPage';
+import ProfilePage from '../pages/ProfilePage';
 import MessagesPage from '../pages/MessagesPage';
+import PrivacyPage from '../pages/PrivacyPage';
+import TermsPage from '../pages/TermsPage';
 import ProtectedRoute from './ProtectedRoute';
 
 const AppRoutes = () => {
@@ -20,6 +23,8 @@ const AppRoutes = () => {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/items" element={<ItemsPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
 
       {/*
         Protected routes under /items/... must come BEFORE /items/:id
@@ -32,6 +37,7 @@ const AppRoutes = () => {
         <Route path="/items/:id/claim" element={<CreateClaimPage />} />
         <Route path="/items/:id/claims" element={<ItemClaimsPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
         <Route path="/messages" element={<MessagesPage />} />
         <Route path="/messages/:conversationId" element={<MessagesPage />} />
       </Route>

@@ -2,12 +2,18 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '../.env') });
 require('dotenv').config();
 const connectDB = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const itemRoutes = require('./routes/itemRoutes');
 const claimRoutes = require('./routes/claimRoutes');
 const chatRoutes = require('./routes/chatRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
+const reportRoutes = require('./routes/reportRoutes');
 const Conversation = require('./models/Conversation');
 const Message = require('./models/Message');
 
@@ -16,6 +22,41 @@ const server = http.createServer(app);
 
 // Connect to MongoDB Atlas
 connectDB();
+
+// Security Headers with Helmet
+app.use(
+  helmet({
+    crossOriginResourcePolicy: false,
+    crossOriginEmbedderPolicy: false
+  })
+);
+
+// General Rate Limiting
+const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 300, // limit each IP to 300 requests per window
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many requests from this IP, please try again later.'
+  }
+});
+app.use('/api', generalLimiter);
+
+// Stricter Rate Limiting for Auth
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many authentication attempts, please try again after 15 minutes.'
+  }
+});
+app.use('/api/auth', authLimiter);
+app.use('/api/v1/auth', authLimiter);
 
 // Production-Safe CORS Configuration
 const allowedOrigins = [
@@ -70,6 +111,9 @@ const io = new Server(server, {
   }
 });
 
+// Attach io to express app instance
+app.set('io', io);
+
 // Body Parsers
 app.use(express.json());
 
@@ -88,11 +132,20 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// API Routes
+// API Routes (Legacy + v1 standard)
 app.use('/api/auth', authRoutes);
 app.use('/api/items', itemRoutes);
 app.use('/api/claims', claimRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/reports', reportRoutes);
+
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/items', itemRoutes);
+app.use('/api/v1/claims', claimRoutes);
+app.use('/api/v1/chat', chatRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
+app.use('/api/v1/reports', reportRoutes);
 
 // Socket.io Real-Time Event Handlers
 io.on('connection', (socket) => {

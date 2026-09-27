@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { MessageSquare, Inbox, MapPin, Send, ArrowLeft } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
@@ -31,11 +32,19 @@ const MessagesPage = () => {
   const [partnerTyping, setPartnerTyping] = useState(false);
 
   const messagesEndRef = useRef(null);
+  const messagesBodyRef = useRef(null);
   const typingTimeoutRef = useRef(null);
 
-  // Scroll to bottom of message list
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  // Reliable scroll to bottom of chat
+  const scrollToBottom = (behavior = 'smooth') => {
+    if (messagesBodyRef.current) {
+      messagesBodyRef.current.scrollTo({
+        top: messagesBodyRef.current.scrollHeight,
+        behavior
+      });
+    } else if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior, block: 'end' });
+    }
   };
 
   // Fetch user conversations list
@@ -74,6 +83,8 @@ const MessagesPage = () => {
         );
         decrementUnreadCount(1);
         fetchUnreadCount();
+
+        setTimeout(() => scrollToBottom('auto'), 50);
       } catch (err) {
         console.error('Failed to load conversation messages:', err);
       } finally {
@@ -92,38 +103,75 @@ const MessagesPage = () => {
     }
   }, [conversationId, loadActiveConversation]);
 
-  // Socket room joining and listeners for active conversation
+  // Socket room joining and listeners
   useEffect(() => {
-    if (!socket || !conversationId) return;
+    if (!socket) return;
 
-    socket.emit('join_conversation', conversationId);
+    const joinCurrentRoom = () => {
+      if (conversationId) {
+        socket.emit('join_conversation', conversationId);
+      }
+    };
+
+    joinCurrentRoom();
+    socket.on('connect', joinCurrentRoom);
+    socket.on('reconnect', joinCurrentRoom);
 
     const handleReceiveMessage = (data) => {
       if (data.conversationId === conversationId) {
-        setMessages((prev) => [...prev, data.message]);
+        setMessages((prev) => {
+          if (prev.some((m) => m._id === data.message._id)) return prev;
+          return [...prev, data.message];
+        });
         setPartnerTyping(false);
+        setTimeout(() => scrollToBottom('smooth'), 50);
       }
-      // Update sidebar preview
-      setConversations((prev) =>
-        prev.map((c) =>
-          c._id === data.conversationId
-            ? {
-                ...c,
-                lastMessage: {
-                  text: data.message.text,
-                  sender: data.message.sender,
-                  createdAt: data.message.createdAt
-                },
-                unreadCount: c._id === conversationId ? 0 : (c.unreadCount || 0) + 1
-              }
-            : c
-        )
-      );
+
+      // Reorder sidebar list with newest message at top
+      setConversations((prev) => {
+        const targetConv = prev.find((c) => c._id === data.conversationId);
+        const otherConvs = prev.filter((c) => c._id !== data.conversationId);
+        if (targetConv) {
+          const updatedConv = {
+            ...targetConv,
+            lastMessage: {
+              text: data.message.text,
+              sender: data.message.sender,
+              createdAt: data.message.createdAt
+            },
+            unreadCount: data.conversationId === conversationId ? 0 : (targetConv.unreadCount || 0) + 1
+          };
+          return [updatedConv, ...otherConvs];
+        }
+        return prev;
+      });
+    };
+
+    const handleNewMessageNotification = (data) => {
+      // Update sidebar if message arrived for another conversation
+      setConversations((prev) => {
+        const targetConv = prev.find((c) => c._id === data.conversationId);
+        const otherConvs = prev.filter((c) => c._id !== data.conversationId);
+        if (targetConv) {
+          const updatedConv = {
+            ...targetConv,
+            lastMessage: {
+              text: data.message.text,
+              sender: data.message.sender,
+              createdAt: data.message.createdAt
+            },
+            unreadCount: data.conversationId === conversationId ? 0 : (targetConv.unreadCount || 0) + 1
+          };
+          return [updatedConv, ...otherConvs];
+        }
+        return prev;
+      });
     };
 
     const handleUserTyping = (data) => {
       if (data.conversationId === conversationId) {
         setPartnerTyping(true);
+        setTimeout(() => scrollToBottom('smooth'), 50);
       }
     };
 
@@ -134,20 +182,27 @@ const MessagesPage = () => {
     };
 
     socket.on('receive_message', handleReceiveMessage);
+    socket.on('new_message_notification', handleNewMessageNotification);
     socket.on('user_typing', handleUserTyping);
     socket.on('user_stop_typing', handleUserStopTyping);
 
     return () => {
-      socket.emit('leave_conversation', conversationId);
+      if (conversationId) {
+        socket.emit('leave_conversation', conversationId);
+      }
+      socket.off('connect', joinCurrentRoom);
+      socket.off('reconnect', joinCurrentRoom);
       socket.off('receive_message', handleReceiveMessage);
+      socket.off('new_message_notification', handleNewMessageNotification);
       socket.off('user_typing', handleUserTyping);
       socket.off('user_stop_typing', handleUserStopTyping);
     };
   }, [socket, conversationId]);
 
+  // Auto-scroll whenever messages list or typing state changes
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, partnerTyping]);
+    scrollToBottom('smooth');
+  }, [messages.length, partnerTyping]);
 
   // Handle typing indicator emission
   const handleInputChange = (e) => {
@@ -193,8 +248,14 @@ const MessagesPage = () => {
         const res = await api.post(`/chat/conversations/${conversationId}/messages`, {
           text: textToSend
         });
-        setMessages((prev) => [...prev, res.data.data]);
+        if (res.data?.data) {
+          setMessages((prev) => {
+            if (prev.some((m) => m._id === res.data.data._id)) return prev;
+            return [...prev, res.data.data];
+          });
+        }
       }
+      setTimeout(() => scrollToBottom('smooth'), 50);
     } catch (err) {
       console.error('Failed to send message:', err);
     } finally {
@@ -224,7 +285,10 @@ const MessagesPage = () => {
           }`}
         >
           <div className="conversations-header">
-            <h2>💬 Messages</h2>
+            <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <MessageSquare size={18} />
+              <span>Messages</span>
+            </h2>
           </div>
 
           <div className="conversations-list">
@@ -234,7 +298,7 @@ const MessagesPage = () => {
               </div>
             ) : conversations.length === 0 ? (
               <div className="chat-empty-state">
-                <span>📭</span>
+                <Inbox size={32} className="text-muted" style={{ margin: '0 auto 0.5rem' }} />
                 <p>No messages yet</p>
                 <small>
                   When you message an item finder or owner, your chats will appear here.
@@ -374,7 +438,8 @@ const MessagesPage = () => {
                         {activeConv.item.title}
                       </span>
                       <span className="chat-item-loc">
-                        📍 {activeConv.item.location}
+                        <MapPin size={12} className="meta-icon" style={{ display: 'inline', verticalAlign: 'middle', marginRight: '0.25rem' }} />
+                        {activeConv.item.location}
                       </span>
                     </div>
                     <Link
@@ -389,7 +454,7 @@ const MessagesPage = () => {
               </div>
 
               {/* Messages History */}
-              <div className="chat-messages-body">
+              <div className="chat-messages-body" ref={messagesBodyRef}>
                 {loadingMessages ? (
                   <div className="chat-loading-state">
                     <p>Loading messages…</p>
@@ -397,10 +462,10 @@ const MessagesPage = () => {
                 ) : messages.length === 0 ? (
                   <div className="chat-intro-banner">
                     <p>
-                      👋 Say hello to <strong>{partner?.name}</strong> to discuss{' '}
-                      <strong>{activeConv.item?.title}</strong>!
+                      Start the conversation with <strong>{partner?.name}</strong> regarding{' '}
+                      <strong>{activeConv.item?.title}</strong>.
                     </p>
-                    <small>Keep conversation respectful and safe.</small>
+                    <small>Keep communications respectful and coordinate item returns safely.</small>
                   </div>
                 ) : (
                   messages.map((msg, index) => {
@@ -461,15 +526,21 @@ const MessagesPage = () => {
                   type="submit"
                   className="btn-primary chat-send-btn"
                   disabled={!inputText.trim() || sending}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
                 >
-                  {sending ? '…' : 'Send ➔'}
+                  {sending ? '…' : (
+                    <>
+                      <span>Send</span>
+                      <Send size={14} />
+                    </>
+                  )}
                 </button>
               </form>
             </div>
           ) : (
             <div className="no-chat-selected">
               <div className="no-chat-placeholder">
-                <span>💬</span>
+                <MessageSquare size={40} className="text-muted" style={{ margin: '0 auto 0.75rem' }} />
                 <h3>Select a Conversation</h3>
                 <p>
                   Choose a chat from the left or message an item finder/owner

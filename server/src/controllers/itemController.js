@@ -571,6 +571,54 @@ const getMyItems = async (req, res) => {
   }
 };
 
+/**
+ * @desc    Mark item as RESOLVED (owner or admin only)
+ * @route   PUT /api/items/:id/resolve
+ * @access  Private
+ */
+const resolveItem = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid item ID format'
+      });
+    }
+
+    const item = await Item.findById(id);
+    if (!item) {
+      return res.status(404).json({
+        success: false,
+        message: 'Item not found'
+      });
+    }
+
+    if (item.user.toString() !== req.user.id && req.user.role !== 'ADMIN') {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized to resolve this item'
+      });
+    }
+
+    item.status = 'RESOLVED';
+    await item.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Item marked as resolved successfully',
+      data: item
+    });
+  } catch (error) {
+    console.error('Resolve item error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error resolving item'
+    });
+  }
+};
+
 module.exports = {
   createItem,
   getItems,
@@ -578,5 +626,7 @@ module.exports = {
   updateItem,
   deleteItem,
   uploadImagesOnly,
-  getMyItems
+  getMyItems,
+  resolveItem
 };
+

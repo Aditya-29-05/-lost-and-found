@@ -1,5 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import {
+  AlertOctagon,
+  SearchX,
+  AlertTriangle,
+  Info,
+  Lock,
+  CheckCircle2,
+  Package,
+  Tag,
+  MapPin,
+  Calendar,
+  ArrowLeft
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
@@ -134,10 +147,13 @@ const CreateClaimPage = () => {
     return (
       <div className="page-container">
         <div className="error-card card">
-          <span className="error-icon">❌</span>
+          <AlertOctagon size={28} className="text-danger" />
           <h2>Invalid Item ID</h2>
           <p>The item ID specified is invalid.</p>
-          <button className="btn-outline" onClick={() => navigate('/items')}>← Back to Items</button>
+          <button className="btn-outline" onClick={() => navigate('/items')}>
+            <ArrowLeft size={14} />
+            <span>Back to Items</span>
+          </button>
         </div>
       </div>
     );
@@ -147,10 +163,13 @@ const CreateClaimPage = () => {
     return (
       <div className="page-container">
         <div className="error-card card">
-          <span className="error-icon">🔍</span>
+          <SearchX size={28} className="text-muted" />
           <h2>Item Not Found</h2>
           <p>This item does not exist or was removed.</p>
-          <button className="btn-outline" onClick={() => navigate('/items')}>← Back to Items</button>
+          <button className="btn-outline" onClick={() => navigate('/items')}>
+            <ArrowLeft size={14} />
+            <span>Back to Items</span>
+          </button>
         </div>
       </div>
     );
@@ -160,7 +179,7 @@ const CreateClaimPage = () => {
     return (
       <div className="page-container">
         <div className="error-card card">
-          <span className="error-icon">⚠️</span>
+          <AlertTriangle size={28} className="text-danger" />
           <h2>Failed to load item</h2>
           <p>{fetchError}</p>
           <button className="btn-outline" onClick={() => window.location.reload()}>Retry</button>
@@ -180,10 +199,13 @@ const CreateClaimPage = () => {
     return (
       <div className="page-container">
         <div className="error-card card">
-          <span className="error-icon">ℹ️</span>
+          <Info size={28} className="text-primary" />
           <h2>Cannot Claim Lost Item</h2>
           <p>Claims can only be filed for items reported as <strong>FOUND</strong>.</p>
-          <button className="btn-outline" onClick={() => navigate(`/items/${id}`)}>← Back to Item</button>
+          <button className="btn-outline" onClick={() => navigate(`/items/${id}`)}>
+            <ArrowLeft size={14} />
+            <span>Back to Item</span>
+          </button>
         </div>
       </div>
     );
@@ -193,10 +215,13 @@ const CreateClaimPage = () => {
     return (
       <div className="page-container">
         <div className="error-card card">
-          <span className="error-icon">🔒</span>
+          <Lock size={28} className="text-danger" />
           <h2>Item No Longer Available</h2>
           <p>This item has already been marked as <strong>{item.status}</strong> and cannot receive new claims.</p>
-          <button className="btn-outline" onClick={() => navigate(`/items/${id}`)}>← Back to Item</button>
+          <button className="btn-outline" onClick={() => navigate(`/items/${id}`)}>
+            <ArrowLeft size={14} />
+            <span>Back to Item</span>
+          </button>
         </div>
       </div>
     );
@@ -206,10 +231,13 @@ const CreateClaimPage = () => {
     return (
       <div className="page-container">
         <div className="error-card card">
-          <span className="error-icon">⚠️</span>
+          <AlertTriangle size={28} className="text-danger" />
           <h2>You Own This Item</h2>
           <p>You cannot submit a claim on an item that you reported.</p>
-          <button className="btn-outline" onClick={() => navigate(`/items/${id}`)}>← Back to Item</button>
+          <button className="btn-outline" onClick={() => navigate(`/items/${id}`)}>
+            <ArrowLeft size={14} />
+            <span>Back to Item</span>
+          </button>
         </div>
       </div>
     );
@@ -219,7 +247,7 @@ const CreateClaimPage = () => {
     return (
       <div className="page-container">
         <div className="create-success-card card">
-          <span className="success-icon">✅</span>
+          <CheckCircle2 size={40} className="success-icon text-success" />
           <h2>Claim Submitted Successfully!</h2>
           <p>The item finder will review your claim and message. Redirecting to item page…</p>
           <div className="loading-spinner" style={{ marginTop: '0.75rem' }} />
@@ -230,7 +258,10 @@ const CreateClaimPage = () => {
 
   return (
     <div className="page-container">
-      <Link to={`/items/${id}`} className="back-link">← Back to Item</Link>
+      <Link to={`/items/${id}`} className="back-link">
+        <ArrowLeft size={14} />
+        <span>Back to Item</span>
+      </Link>
 
       <div className="create-item-card card">
         <div className="create-item-header">
@@ -251,15 +282,21 @@ const CreateClaimPage = () => {
             />
           ) : (
             <div className="claim-summary-img-placeholder">
-              <span>📦</span>
+              <Package size={28} className="text-muted" />
             </div>
           )}
           <div className="claim-summary-info">
             <h3>{item.title}</h3>
             <div className="claim-summary-meta">
-              <span>🏷️ {item.category}</span>
-              <span>📍 {item.location}</span>
-              <span>📅 Found on {formatDate(item.date)}</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <Tag size={12} /> {item.category}
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <MapPin size={12} /> {item.location}
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <Calendar size={12} /> Found on {formatDate(item.date)}
+              </span>
             </div>
             {item.description && (
               <p className="claim-summary-desc">{item.description}</p>

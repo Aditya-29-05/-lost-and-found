@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { CheckCircle2, ArrowLeft, PlusCircle, CheckCircle, Camera, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
@@ -195,7 +196,7 @@ const CreateItemPage = () => {
     return (
       <div className="page-container">
         <div className="create-success-card card">
-          <span className="success-icon">✅</span>
+          <CheckCircle2 size={40} className="success-icon text-success" />
           <h2>Item Reported Successfully!</h2>
           <p>Your item and images have been saved. Redirecting to the item page…</p>
           <div className="loading-spinner" style={{ marginTop: '0.75rem' }} />
@@ -206,7 +207,10 @@ const CreateItemPage = () => {
 
   return (
     <div className="page-container">
-      <Link to="/items" className="back-link">← Back to Items</Link>
+      <Link to="/items" className="back-link">
+        <ArrowLeft size={14} />
+        <span>Back to Items</span>
+      </Link>
 
       <div className="create-item-card card">
         <div className="create-item-header">
@@ -235,7 +239,8 @@ const CreateItemPage = () => {
                 }}
                 disabled={submitting}
               >
-                🔴 I Lost Something
+                <PlusCircle size={16} />
+                <span>I Lost Something</span>
               </button>
               <button
                 type="button"
@@ -247,7 +252,8 @@ const CreateItemPage = () => {
                 }}
                 disabled={submitting}
               >
-                🟢 I Found Something
+                <CheckCircle size={16} />
+                <span>I Found Something</span>
               </button>
             </div>
             {fieldErrors.type && (
@@ -377,7 +383,7 @@ const CreateItemPage = () => {
                 className="hidden-file-input"
               />
               <label htmlFor="images-input" className="upload-dropzone-label">
-                <span className="upload-icon">📷</span>
+                <Camera size={26} className="upload-icon text-muted" />
                 <span className="upload-prompt-text">
                   {selectedFiles.length >= 5
                     ? 'Maximum 5 images reached'
@@ -406,7 +412,7 @@ const CreateItemPage = () => {
                       disabled={submitting}
                       aria-label={`Remove ${file.name}`}
                     >
-                      ✕
+                      <X size={14} />
                     </button>
                   </div>
                 ))}

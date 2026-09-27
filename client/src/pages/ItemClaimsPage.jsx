@@ -1,5 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import {
+  AlertOctagon,
+  SearchX,
+  Lock,
+  AlertTriangle,
+  ClipboardList,
+  CheckCircle2,
+  XCircle,
+  Mail,
+  Phone,
+  ArrowLeft,
+  ArrowRight
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
@@ -25,7 +38,7 @@ const isValidObjectId = (id) => /^[a-f\d]{24}$/i.test(id);
 const ItemClaimsPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const { isAuthenticated, loading: authLoading } = useAuth();
 
   const [item, setItem] = useState(null);
   const [claims, setClaims] = useState([]);
@@ -132,10 +145,13 @@ const ItemClaimsPage = () => {
     return (
       <div className="page-container">
         <div className="error-card card">
-          <span className="error-icon">❌</span>
+          <AlertOctagon size={28} className="text-danger" />
           <h2>Invalid Item ID</h2>
           <p>The specified item ID format is invalid.</p>
-          <button className="btn-outline" onClick={() => navigate('/dashboard')}>← Back to Dashboard</button>
+          <button className="btn-outline" onClick={() => navigate('/dashboard')}>
+            <ArrowLeft size={14} />
+            <span>Back to Dashboard</span>
+          </button>
         </div>
       </div>
     );
@@ -145,10 +161,13 @@ const ItemClaimsPage = () => {
     return (
       <div className="page-container">
         <div className="error-card card">
-          <span className="error-icon">🔍</span>
+          <SearchX size={28} className="text-muted" />
           <h2>Item Not Found</h2>
           <p>This item does not exist or has been deleted.</p>
-          <button className="btn-outline" onClick={() => navigate('/dashboard')}>← Back to Dashboard</button>
+          <button className="btn-outline" onClick={() => navigate('/dashboard')}>
+            <ArrowLeft size={14} />
+            <span>Back to Dashboard</span>
+          </button>
         </div>
       </div>
     );
@@ -158,10 +177,13 @@ const ItemClaimsPage = () => {
     return (
       <div className="page-container">
         <div className="error-card card">
-          <span className="error-icon">🔒</span>
+          <Lock size={28} className="text-danger" />
           <h2>Access Restricted</h2>
           <p>Only the item owner or an administrator can view claims for this item.</p>
-          <button className="btn-outline" onClick={() => navigate(`/items/${id}`)}>← View Item Details</button>
+          <button className="btn-outline" onClick={() => navigate(`/items/${id}`)}>
+            <ArrowLeft size={14} />
+            <span>View Item Details</span>
+          </button>
         </div>
       </div>
     );
@@ -169,7 +191,10 @@ const ItemClaimsPage = () => {
 
   return (
     <div className="page-container">
-      <Link to={`/items/${id}`} className="back-link">← Back to Item</Link>
+      <Link to={`/items/${id}`} className="back-link">
+        <ArrowLeft size={14} />
+        <span>Back to Item</span>
+      </Link>
 
       {/* Page Header */}
       <div className="item-claims-header card">
@@ -189,7 +214,8 @@ const ItemClaimsPage = () => {
           className="btn-outline btn-sm"
           onClick={() => navigate(`/items/${id}`)}
         >
-          View Item Listing →
+          <span>View Item Listing</span>
+          <ArrowRight size={13} />
         </button>
       </div>
 
@@ -199,7 +225,7 @@ const ItemClaimsPage = () => {
 
       {error && (
         <div className="error-card card">
-          <span className="error-icon">⚠️</span>
+          <AlertTriangle size={24} className="text-danger" />
           <p>{error}</p>
           <button className="btn-outline" onClick={fetchClaims}>Retry</button>
         </div>
@@ -208,14 +234,15 @@ const ItemClaimsPage = () => {
       {/* Empty Claims State */}
       {!error && claims.length === 0 && (
         <div className="empty-state card">
-          <span className="empty-icon">📭</span>
+          <ClipboardList size={36} className="empty-icon text-muted" />
           <h2>No Claims Submitted Yet</h2>
           <p>
             No users have filed a claim for this found item yet. When someone submits a claim,
             their proof message and contact information will appear here for your review.
           </p>
           <button className="btn-outline" onClick={() => navigate(`/items/${id}`)}>
-            ← Back to Item
+            <ArrowLeft size={14} />
+            <span>Back to Item</span>
           </button>
         </div>
       )}
@@ -235,10 +262,14 @@ const ItemClaimsPage = () => {
                     <h3 className="claimant-name">{claim.claimant?.name || 'Unknown Claimant'}</h3>
                     <div className="claimant-contact">
                       {claim.claimant?.email && (
-                        <span>📧 {claim.claimant.email}</span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                          <Mail size={12} /> {claim.claimant.email}
+                        </span>
                       )}
                       {claim.claimant?.phone && (
-                        <span>📞 {claim.claimant.phone}</span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                          <Phone size={12} /> {claim.claimant.phone}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -269,7 +300,8 @@ const ItemClaimsPage = () => {
                       setConfirmAction({ type: 'APPROVE', claim });
                     }}
                   >
-                    ✓ Approve Claim
+                    <CheckCircle2 size={14} />
+                    <span>Approve Claim</span>
                   </button>
                   <button
                     id={`reject-claim-btn-${claim._id}`}
@@ -279,20 +311,23 @@ const ItemClaimsPage = () => {
                       setConfirmAction({ type: 'REJECT', claim });
                     }}
                   >
-                    ✕ Reject Claim
+                    <XCircle size={14} />
+                    <span>Reject Claim</span>
                   </button>
                 </div>
               )}
 
               {claim.status === 'APPROVED' && (
                 <div className="claim-resolution-notice claim-resolution-approved">
-                  <span>✓ You approved this claim. The item has been marked as CLAIMED.</span>
+                  <CheckCircle2 size={16} />
+                  <span>You approved this claim. The item has been marked as CLAIMED.</span>
                 </div>
               )}
 
               {claim.status === 'REJECTED' && (
                 <div className="claim-resolution-notice claim-resolution-rejected">
-                  <span>✕ This claim was rejected.</span>
+                  <XCircle size={16} />
+                  <span>This claim was rejected.</span>
                 </div>
               )}
             </div>

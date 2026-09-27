@@ -246,6 +246,22 @@ const sendMessage = async (req, res) => {
       'name email profileImage'
     );
 
+    // Emit real-time Socket.io events
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`conv_${conversationId}`).emit('receive_message', {
+        conversationId,
+        message: populatedMessage
+      });
+
+      if (recipientId) {
+        io.to(`user_${recipientId}`).emit('new_message_notification', {
+          conversationId,
+          message: populatedMessage
+        });
+      }
+    }
+
     return res.status(201).json({
       success: true,
       data: populatedMessage

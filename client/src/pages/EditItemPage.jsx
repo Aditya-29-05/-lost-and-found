@@ -1,5 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import {
+  AlertOctagon,
+  SearchX,
+  Lock,
+  AlertTriangle,
+  PlusCircle,
+  CheckCircle,
+  Camera,
+  X,
+  ArrowLeft
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
@@ -254,10 +265,13 @@ const EditItemPage = () => {
   if (invalidId) return (
     <div className="page-container">
       <div className="error-card card">
-        <span className="error-icon">❌</span>
+        <AlertOctagon size={28} className="text-danger" />
         <h2>Invalid Item ID</h2>
         <p>The item ID in the URL is not valid.</p>
-        <button className="btn-outline" onClick={() => navigate('/items')}>← Back to Items</button>
+        <button className="btn-outline" onClick={() => navigate('/items')}>
+          <ArrowLeft size={14} />
+          <span>Back to Items</span>
+        </button>
       </div>
     </div>
   );
@@ -265,10 +279,13 @@ const EditItemPage = () => {
   if (notFound) return (
     <div className="page-container">
       <div className="error-card card">
-        <span className="error-icon">🔍</span>
+        <SearchX size={28} className="text-muted" />
         <h2>Item Not Found</h2>
         <p>This item may have been removed or does not exist.</p>
-        <button className="btn-outline" onClick={() => navigate('/items')}>← Back to Items</button>
+        <button className="btn-outline" onClick={() => navigate('/items')}>
+          <ArrowLeft size={14} />
+          <span>Back to Items</span>
+        </button>
       </div>
     </div>
   );
@@ -276,10 +293,13 @@ const EditItemPage = () => {
   if (unauthorized) return (
     <div className="page-container">
       <div className="error-card card">
-        <span className="error-icon">🔒</span>
+        <Lock size={28} className="text-danger" />
         <h2>Access Denied</h2>
         <p>You can only edit items that you own.</p>
-        <button className="btn-outline" onClick={() => navigate(`/items/${id}`)}>← View Item</button>
+        <button className="btn-outline" onClick={() => navigate(`/items/${id}`)}>
+          <ArrowLeft size={14} />
+          <span>View Item</span>
+        </button>
       </div>
     </div>
   );
@@ -287,7 +307,7 @@ const EditItemPage = () => {
   if (fetchError) return (
     <div className="page-container">
       <div className="error-card card">
-        <span className="error-icon">⚠️</span>
+        <AlertTriangle size={28} className="text-danger" />
         <h2>Something went wrong</h2>
         <p>{fetchError}</p>
         <button className="btn-outline" onClick={() => window.location.reload()}>Retry</button>
@@ -302,7 +322,10 @@ const EditItemPage = () => {
   // ── Edit form ───────────────────────────────────────────────────────────────
   return (
     <div className="page-container">
-      <Link to={`/items/${id}`} className="back-link">← Back to Item</Link>
+      <Link to={`/items/${id}`} className="back-link">
+        <ArrowLeft size={14} />
+        <span>Back to Item</span>
+      </Link>
 
       <div className="create-item-card card">
         <div className="create-item-header">
@@ -324,7 +347,8 @@ const EditItemPage = () => {
                 onClick={() => { setFormData((p) => ({ ...p, type: 'LOST' })); setFieldErrors((p) => ({ ...p, type: '' })); }}
                 disabled={submitting}
               >
-                🔴 Lost Item
+                <PlusCircle size={16} />
+                <span>Lost Item</span>
               </button>
               <button
                 type="button"
@@ -333,7 +357,8 @@ const EditItemPage = () => {
                 onClick={() => { setFormData((p) => ({ ...p, type: 'FOUND' })); setFieldErrors((p) => ({ ...p, type: '' })); }}
                 disabled={submitting}
               >
-                🟢 Found Item
+                <CheckCircle size={16} />
+                <span>Found Item</span>
               </button>
             </div>
             {fieldErrors.type && <span className="field-error">{fieldErrors.type}</span>}
@@ -461,7 +486,7 @@ const EditItemPage = () => {
                         aria-label={`Remove image ${idx + 1}`}
                         title="Remove image"
                       >
-                        ✕
+                        <X size={14} />
                       </button>
                     </div>
                   ))}
@@ -484,7 +509,7 @@ const EditItemPage = () => {
                   className="hidden-file-input"
                 />
                 <label htmlFor="edit-images-input" className="upload-dropzone-label">
-                  <span className="upload-icon">📷</span>
+                  <Camera size={26} className="upload-icon text-muted" />
                   <span className="upload-prompt-text">
                     Add more images ({5 - totalCurrentImages} remaining)
                   </span>
@@ -514,7 +539,7 @@ const EditItemPage = () => {
                         disabled={submitting}
                         aria-label={`Remove ${file.name}`}
                       >
-                        ✕
+                        <X size={14} />
                       </button>
                     </div>
                   ))}

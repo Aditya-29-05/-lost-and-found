@@ -1,5 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import {
+  MessageSquare,
+  ClipboardList,
+  Edit3,
+  Trash2,
+  ShieldCheck,
+  CheckCircle2,
+  AlertOctagon,
+  AlertTriangle,
+  SearchX,
+  ImageOff,
+  Image as ImageIcon,
+  ArrowLeft,
+  ArrowRight
+} from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -139,10 +154,13 @@ const ItemDetailsPage = () => {
   if (invalidId) return (
     <div className="page-container">
       <div className="error-card card">
-        <span className="error-icon">❌</span>
+        <AlertOctagon size={28} className="text-danger" />
         <h2>Invalid Item ID</h2>
         <p>The item ID in the URL is not valid.</p>
-        <button className="btn-outline" onClick={() => navigate('/items')}>← Back to Items</button>
+        <button className="btn-outline" onClick={() => navigate('/items')}>
+          <ArrowLeft size={14} />
+          <span>Back to Items</span>
+        </button>
       </div>
     </div>
   );
@@ -150,10 +168,13 @@ const ItemDetailsPage = () => {
   if (notFound) return (
     <div className="page-container">
       <div className="error-card card">
-        <span className="error-icon">🔍</span>
+        <SearchX size={28} className="text-muted" />
         <h2>Item Not Found</h2>
         <p>This item may have been removed or does not exist.</p>
-        <button className="btn-outline" onClick={() => navigate('/items')}>← Back to Items</button>
+        <button className="btn-outline" onClick={() => navigate('/items')}>
+          <ArrowLeft size={14} />
+          <span>Back to Items</span>
+        </button>
       </div>
     </div>
   );
@@ -161,12 +182,15 @@ const ItemDetailsPage = () => {
   if (error) return (
     <div className="page-container">
       <div className="error-card card">
-        <span className="error-icon">⚠️</span>
+        <AlertTriangle size={28} className="text-danger" />
         <h2>Something went wrong</h2>
         <p>{error}</p>
         <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
           <button className="btn-outline" onClick={() => window.location.reload()}>Retry</button>
-          <button className="btn-ghost" onClick={() => navigate('/items')}>← Back to Items</button>
+          <button className="btn-ghost" onClick={() => navigate('/items')}>
+            <ArrowLeft size={14} />
+            <span>Back to Items</span>
+          </button>
         </div>
       </div>
     </div>
@@ -176,7 +200,10 @@ const ItemDetailsPage = () => {
 
   return (
     <div className="page-container">
-      <Link to="/items" className="back-link">← Back to Items</Link>
+      <Link to="/items" className="back-link">
+        <ArrowLeft size={14} />
+        <span>Back to Items</span>
+      </Link>
 
       <div className="item-detail-card card">
         {/* Header with badges + title + action buttons */}
@@ -197,7 +224,8 @@ const ItemDetailsPage = () => {
                   disabled={startingChat}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
                 >
-                  {startingChat ? 'Starting Chat…' : `💬 Message ${item.type === 'FOUND' ? 'Finder' : 'Owner'}`}
+                  <MessageSquare size={14} />
+                  <span>{startingChat ? 'Starting Chat…' : `Message ${item.type === 'FOUND' ? 'Finder' : 'Owner'}`}</span>
                 </button>
               )}
 
@@ -211,7 +239,8 @@ const ItemDetailsPage = () => {
                       onClick={() => navigate(`/items/${id}/claims`)}
                       aria-label="Manage claims for this item"
                     >
-                      📋 {item.status === 'CLAIMED' ? 'View Claims History' : 'Manage Claims'}
+                      <ClipboardList size={14} />
+                      <span>{item.status === 'CLAIMED' ? 'View Claims History' : 'Manage Claims'}</span>
                     </button>
                   )}
                   <button
@@ -220,7 +249,8 @@ const ItemDetailsPage = () => {
                     onClick={() => navigate(`/items/${id}/edit`)}
                     aria-label="Edit this item"
                   >
-                    ✏️ Edit
+                    <Edit3 size={14} />
+                    <span>Edit</span>
                   </button>
                   <button
                     id="delete-item-btn"
@@ -229,7 +259,8 @@ const ItemDetailsPage = () => {
                     aria-label="Delete this item"
                     disabled={deleting}
                   >
-                    🗑️ Delete
+                    <Trash2 size={14} />
+                    <span>Delete</span>
                   </button>
                 </>
               )}
@@ -271,7 +302,8 @@ const ItemDetailsPage = () => {
                       className="btn-primary btn-claim"
                       onClick={() => navigate(`/items/${id}/claim`)}
                     >
-                      ✋ Claim This Item
+                      <ShieldCheck size={16} />
+                      <span>Claim This Item</span>
                     </button>
                   </div>
                 ) : (
@@ -285,7 +317,9 @@ const ItemDetailsPage = () => {
                       className="btn-outline"
                       onClick={() => navigate(`/items/${id}/claims`)}
                     >
-                      📋 Manage Claims →
+                      <ClipboardList size={15} />
+                      <span>Manage Claims</span>
+                      <ArrowRight size={14} />
                     </button>
                   </div>
                 )}
@@ -294,7 +328,7 @@ const ItemDetailsPage = () => {
 
             {item.status === 'CLAIMED' && (
               <div className="item-claimed-banner">
-                <span className="claimed-icon">🎉</span>
+                <CheckCircle2 size={24} className="claimed-icon text-success" />
                 <div>
                   <h3>Item Claimed &amp; Resolved</h3>
                   <p>This item has been successfully returned to its verified owner. New claims are closed.</p>
@@ -357,7 +391,8 @@ const ItemDetailsPage = () => {
                   />
                 ) : (
                   <div className="gallery-broken-placeholder">
-                    <span>⚠️ Image unavailable</span>
+                    <ImageOff size={16} />
+                    <span>Image unavailable</span>
                   </div>
                 )}
               </div>
@@ -386,7 +421,7 @@ const ItemDetailsPage = () => {
             </div>
           ) : (
             <div className="detail-no-images">
-              <span className="no-img-icon">🖼️</span>
+              <ImageIcon size={32} className="no-img-icon text-muted" />
               <p>No images uploaded for this item</p>
             </div>
           )}
@@ -429,7 +464,8 @@ const ItemDetailsPage = () => {
                   onClick={handleStartChat}
                   disabled={startingChat}
                 >
-                  {startingChat ? 'Starting Chat…' : `💬 Send Direct Message`}
+                  <MessageSquare size={14} />
+                  <span>{startingChat ? 'Starting Chat…' : 'Send Direct Message'}</span>
                 </button>
               )}
             </div>

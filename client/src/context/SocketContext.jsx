@@ -53,12 +53,24 @@ export const SocketProvider = ({ children }) => {
 
     const newSocket = io(serverUrl, {
       transports: ['websocket', 'polling'],
-      withCredentials: true
+      withCredentials: true,
+      reconnection: true,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1000
     });
 
-    newSocket.on('connect', () => {
-      newSocket.emit('join_user', user._id);
-    });
+    const joinUserRoom = () => {
+      if (user?._id) {
+        newSocket.emit('join_user', user._id);
+      }
+    };
+
+    newSocket.on('connect', joinUserRoom);
+    newSocket.on('reconnect', joinUserRoom);
+
+    if (newSocket.connected) {
+      joinUserRoom();
+    }
 
     newSocket.on('new_message_notification', () => {
       setUnreadCount((prev) => prev + 1);
@@ -68,6 +80,8 @@ export const SocketProvider = ({ children }) => {
     setSocket(newSocket);
 
     return () => {
+      newSocket.off('connect', joinUserRoom);
+      newSocket.off('reconnect', joinUserRoom);
       newSocket.disconnect();
       socketRef.current = null;
     };

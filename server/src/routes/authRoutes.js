@@ -1,18 +1,26 @@
 const express = require('express');
 const router = express.Router();
-const { registerUser, loginUser, googleAuth, getMe } = require('../controllers/authController');
+const {
+  registerUser,
+  loginUser,
+  googleAuth,
+  getMe,
+  updateProfile,
+  changePassword,
+  deleteAccount
+} = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 
-// @route   POST /api/auth/register
+// Public routes
 router.post('/register', registerUser);
-
-// @route   POST /api/auth/login
 router.post('/login', loginUser);
-
-// @route   POST /api/auth/google
 router.post('/google', googleAuth);
 
-// @route   GET /api/auth/me
+// Protected routes
 router.get('/me', protect, getMe);
+router.put('/profile', protect, updateProfile);
+router.put('/change-password', protect, changePassword);
+router.delete('/account', protect, deleteAccount);
 
 module.exports = router;
+

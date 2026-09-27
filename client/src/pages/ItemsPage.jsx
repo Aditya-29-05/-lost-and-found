@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Search, PlusCircle, CheckCircle, X, AlertTriangle, SearchX } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import ItemCard from '../components/ItemCard';
-import { useAuth } from '../context/AuthContext';
 
 const CATEGORIES = [
   'Electronics',
@@ -137,7 +138,8 @@ const ItemsPage = () => {
             onClick={() => navigate('/items/create', { state: { type: 'LOST' } })}
             aria-label="Report a lost item"
           >
-            🔴 Report Lost Item
+            <PlusCircle size={16} />
+            <span>Report Lost Item</span>
           </button>
           <button
             id="report-found-btn"
@@ -145,7 +147,8 @@ const ItemsPage = () => {
             onClick={() => navigate('/items/create', { state: { type: 'FOUND' } })}
             aria-label="Report a found item"
           >
-            🟢 Report Found Item
+            <CheckCircle size={16} />
+            <span>Report Found Item</span>
           </button>
         </div>
       </div>
@@ -213,7 +216,8 @@ const ItemsPage = () => {
               onClick={handleClearFilters}
               aria-label="Clear all filters"
             >
-              ✕ Clear
+              <X size={15} />
+              <span>Clear</span>
             </button>
           )}
         </div>
@@ -236,7 +240,7 @@ const ItemsPage = () => {
 
       {!loading && error && (
         <div className="error-card card">
-          <span className="error-icon">⚠️</span>
+          <AlertTriangle size={24} className="text-danger" />
           <p>{error}</p>
           <button
             className="btn-outline"
@@ -249,7 +253,7 @@ const ItemsPage = () => {
 
       {!loading && !error && items.length === 0 && (
         <div className="empty-state card">
-          <span className="empty-icon">🔍</span>
+          <SearchX size={36} className="empty-icon text-muted" />
           <h2>No items found</h2>
           <p>
             {hasActiveFilters

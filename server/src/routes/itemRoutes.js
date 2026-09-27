@@ -7,7 +7,8 @@ const {
   updateItem,
   deleteItem,
   uploadImagesOnly,
-  getMyItems
+  getMyItems,
+  resolveItem
 } = require('../controllers/itemController');
 const { protect } = require('../middleware/authMiddleware');
 const { handleUpload } = require('../middleware/uploadMiddleware');
@@ -17,6 +18,9 @@ router.post('/upload', protect, handleUpload('images', 5), uploadImagesOnly);
 
 // Authenticated user's items route: GET /api/items/my-items (MUST precede /:id)
 router.get('/my-items', protect, getMyItems);
+
+// Resolve item route
+router.put('/:id/resolve', protect, resolveItem);
 
 // /api/items
 router.route('/')
@@ -30,3 +34,4 @@ router.route('/:id')
   .delete(protect, deleteItem);
 
 module.exports = router;
+

@@ -7,7 +7,6 @@ const api = axios.create({
 });
 
 // Request interceptor: attach JWT if present, handle FormData Content-Type
-api.interceptors.use
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Claim = require('../models/Claim');
 const Item = require('../models/Item');
+const { createNotification } = require('../utils/notificationHelper');
 
 /**
  * Helper to check valid ObjectId
@@ -112,6 +113,17 @@ const createClaim = async (req, res) => {
       .populate('item', 'title type status category location images')
       .populate('claimant', 'name email phone profileImage')
       .populate('owner', 'name email phone profileImage');
+
+    // Notify item owner
+    const io = req.app.get('io');
+    createNotification(io, {
+      recipient: item.user,
+      sender: req.user.id,
+      type: 'NEW_CLAIM',
+      title: 'New Claim Received',
+      message: `${req.user.name || 'Someone'} submitted a claim for "${item.title}".`,
+      link: `/items/${item._id}/claims`
+    });
 
     return res.status(201).json({
       success: true,
@@ -328,6 +340,17 @@ const approveClaim = async (req, res) => {
       .populate('claimant', 'name email phone profileImage')
       .populate('owner', 'name email phone profileImage');
 
+    // Notify claimant that their claim was approved
+    const io = req.app.get('io');
+    createNotification(io, {
+      recipient: claim.claimant,
+      sender: req.user.id,
+      type: 'CLAIM_ACCEPTED',
+      title: 'Claim Approved!',
+      message: `Your claim for "${item.title}" was approved by the founder.`,
+      link: `/items/${item._id}`
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Claim approved successfully',
@@ -388,6 +411,18 @@ const rejectClaim = async (req, res) => {
       .populate('item', 'title type status category location images')
       .populate('claimant', 'name email phone profileImage')
       .populate('owner', 'name email phone profileImage');
+
+    // Notify claimant that their claim was rejected
+    const io = req.app.get('io');
+    const itemTitle = populatedClaim.item ? populatedClaim.item.title : 'the item';
+    createNotification(io, {
+      recipient: claim.claimant,
+      sender: req.user.id,
+      type: 'CLAIM_REJECTED',
+      title: 'Claim Update',
+      message: `Your claim for "${itemTitle}" was not approved.`,
+      link: `/dashboard`
+    });
 
     return res.status(200).json({
       success: true,

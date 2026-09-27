@@ -3,6 +3,7 @@ import { BrowserRouter as Router } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
 import Navbar from './components/Navbar';
+import Footer from './components/Footer';
 import AppRoutes from './routes/AppRoutes';
 
 function App() {
@@ -15,6 +16,7 @@ function App() {
             <main className="main-content">
               <AppRoutes />
             </main>
+            <Footer />
           </div>
         </SocketProvider>
       </AuthProvider>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Package, Tag, MapPin, Calendar, User, ArrowRight } from 'lucide-react';
 
 const STATUS_CLASSES = {
   ACTIVE: 'status-active',
@@ -49,9 +50,7 @@ const ItemCard = ({ item }) => {
           />
         ) : (
           <div className="item-card-img-placeholder">
-            <span className="placeholder-icon">
-              {item.type === 'LOST' ? '🔍' : '📦'}
-            </span>
+            <Package size={28} className="placeholder-icon" />
             <span className="placeholder-text">{item.category || 'No Image'}</span>
           </div>
         )}
@@ -73,22 +72,22 @@ const ItemCard = ({ item }) => {
       <div className="item-card-meta">
         {item.category && (
           <span className="meta-item">
-            <span className="meta-icon">🏷️</span> {item.category}
+            <Tag size={13} className="meta-icon" /> {item.category}
           </span>
         )}
         {item.location && (
           <span className="meta-item">
-            <span className="meta-icon">📍</span> {item.location}
+            <MapPin size={13} className="meta-icon" /> {item.location}
           </span>
         )}
         {item.date && (
           <span className="meta-item">
-            <span className="meta-icon">📅</span> {formatDate(item.date)}
+            <Calendar size={13} className="meta-icon" /> {formatDate(item.date)}
           </span>
         )}
         {item.user?.name && (
           <span className="meta-item">
-            <span className="meta-icon">👤</span> {item.user.name}
+            <User size={13} className="meta-icon" /> {item.user.name}
           </span>
         )}
       </div>
@@ -99,7 +98,8 @@ const ItemCard = ({ item }) => {
         aria-label={`View details for ${item.title}`}
         id={`item-card-btn-${item._id}`}
       >
-        View Details →
+        <span>View Details</span>
+        <ArrowRight size={14} />
       </button>
     </div>
   );

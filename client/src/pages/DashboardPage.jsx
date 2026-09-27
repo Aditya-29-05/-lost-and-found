@@ -1,5 +1,23 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import {
+  PlusCircle,
+  CheckCircle,
+  Package,
+  Tag,
+  MapPin,
+  Calendar,
+  User,
+  Edit3,
+  Trash2,
+  ClipboardList,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  ArrowRight,
+  SearchX
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
@@ -225,7 +243,8 @@ const DashboardPage = () => {
             onClick={() => navigate('/items/create', { state: { type: 'LOST' } })}
             aria-label="Report a lost item"
           >
-            🔴 Report Lost Item
+            <PlusCircle size={16} />
+            <span>Report Lost Item</span>
           </button>
           <button
             id="dash-report-found-btn"
@@ -233,7 +252,8 @@ const DashboardPage = () => {
             onClick={() => navigate('/items/create', { state: { type: 'FOUND' } })}
             aria-label="Report a found item"
           >
-            🟢 Report Found Item
+            <CheckCircle size={16} />
+            <span>Report Found Item</span>
           </button>
         </div>
       </div>
@@ -241,7 +261,7 @@ const DashboardPage = () => {
       {/* ── Statistics Row ─────────────────────────────────────────────────── */}
       <div className="stats-grid">
         <div className="stat-card card">
-          <div className="stat-icon stat-icon-lost">🔴</div>
+          <div className="stat-icon stat-icon-lost"><AlertCircle size={20} /></div>
           <div className="stat-info">
             <span className="stat-label">Total Lost Items</span>
             <span className="stat-value">{stats.totalLost}</span>
@@ -249,7 +269,7 @@ const DashboardPage = () => {
         </div>
 
         <div className="stat-card card">
-          <div className="stat-icon stat-icon-found">🟢</div>
+          <div className="stat-icon stat-icon-found"><CheckCircle size={20} /></div>
           <div className="stat-info">
             <span className="stat-label">Total Found Items</span>
             <span className="stat-value">{stats.totalFound}</span>
@@ -257,7 +277,7 @@ const DashboardPage = () => {
         </div>
 
         <div className="stat-card card">
-          <div className="stat-icon stat-icon-active">⚡</div>
+          <div className="stat-icon stat-icon-active"><Package size={20} /></div>
           <div className="stat-info">
             <span className="stat-label">Active Items</span>
             <span className="stat-value">{stats.totalActive}</span>
@@ -265,7 +285,7 @@ const DashboardPage = () => {
         </div>
 
         <div className="stat-card card">
-          <div className="stat-icon stat-icon-resolved">✅</div>
+          <div className="stat-icon stat-icon-resolved"><CheckCircle2 size={20} /></div>
           <div className="stat-info">
             <span className="stat-label">Resolved / Claimed</span>
             <span className="stat-value">{stats.totalResolvedOrClaimed}</span>
@@ -313,7 +333,7 @@ const DashboardPage = () => {
 
         {error && (
           <div className="error-card card" style={{ marginTop: '1rem' }}>
-            <span className="error-icon">⚠️</span>
+            <AlertCircle size={24} className="text-danger" />
             <p>{error}</p>
             <button
               className="btn-outline"
@@ -326,7 +346,7 @@ const DashboardPage = () => {
 
         {!error && myItems.length === 0 && !itemsLoading && (
           <div className="empty-state card" style={{ marginTop: '1rem' }}>
-            <span className="empty-icon">📭</span>
+            <Package size={36} className="empty-icon text-muted" />
             <h2>No items reported yet</h2>
             <p>You haven&apos;t reported any lost or found items yet.</p>
             <div className="report-btns" style={{ marginTop: '0.75rem', justifyContent: 'center' }}>
@@ -334,13 +354,15 @@ const DashboardPage = () => {
                 className="btn-report btn-report-lost"
                 onClick={() => navigate('/items/create', { state: { type: 'LOST' } })}
               >
-                🔴 Report Lost Item
+                <PlusCircle size={16} />
+                <span>Report Lost Item</span>
               </button>
               <button
                 className="btn-report btn-report-found"
                 onClick={() => navigate('/items/create', { state: { type: 'FOUND' } })}
               >
-                🟢 Report Found Item
+                <CheckCircle size={16} />
+                <span>Report Found Item</span>
               </button>
             </div>
           </div>
@@ -368,9 +390,7 @@ const DashboardPage = () => {
                       />
                     ) : (
                       <div className="dash-item-img-placeholder">
-                        <span className="placeholder-icon">
-                          {item.type === 'LOST' ? '🔍' : '📦'}
-                        </span>
+                        <Package size={28} className="placeholder-icon" />
                         <span className="placeholder-text">{item.category}</span>
                       </div>
                     )}
@@ -391,13 +411,13 @@ const DashboardPage = () => {
 
                     <div className="dash-item-meta">
                       <span className="meta-item">
-                        <span className="meta-icon">🏷️</span> {item.category}
+                        <Tag size={13} className="meta-icon" /> {item.category}
                       </span>
                       <span className="meta-item">
-                        <span className="meta-icon">📍</span> {item.location}
+                        <MapPin size={13} className="meta-icon" /> {item.location}
                       </span>
                       <span className="meta-item">
-                        <span className="meta-icon">📅</span> {formatDate(item.date)}
+                        <Calendar size={13} className="meta-icon" /> {formatDate(item.date)}
                       </span>
                     </div>
                   </div>
@@ -412,7 +432,8 @@ const DashboardPage = () => {
                         onClick={() => navigate(`/items/${item._id}/claims`)}
                         title="View and manage claims for this found item"
                       >
-                        📋 Claims
+                        <ClipboardList size={14} />
+                        <span>Claims</span>
                       </button>
                     )}
                     <button
@@ -427,7 +448,8 @@ const DashboardPage = () => {
                       onClick={() => navigate(`/items/${item._id}/edit`)}
                       aria-label={`Edit ${item.title}`}
                     >
-                      ✏️ Edit
+                      <Edit3 size={14} />
+                      <span>Edit</span>
                     </button>
                     <button
                       className="btn-danger btn-sm"
@@ -437,7 +459,8 @@ const DashboardPage = () => {
                       }}
                       aria-label={`Delete ${item.title}`}
                     >
-                      🗑️ Delete
+                      <Trash2 size={14} />
+                      <span>Delete</span>
                     </button>
                   </div>
                 </div>
@@ -485,7 +508,7 @@ const DashboardPage = () => {
 
         {claimsError && (
           <div className="error-card card" style={{ marginTop: '1rem' }}>
-            <span className="error-icon">⚠️</span>
+            <AlertCircle size={24} className="text-danger" />
             <p>{claimsError}</p>
             <button className="btn-outline" onClick={() => fetchMyClaims(claimsPagination.page)}>Retry</button>
           </div>
@@ -493,7 +516,7 @@ const DashboardPage = () => {
 
         {!claimsError && myClaims.length === 0 && !claimsLoading && (
           <div className="empty-state card" style={{ marginTop: '1rem' }}>
-            <span className="empty-icon">✋</span>
+            <SearchX size={36} className="empty-icon text-muted" />
             <h2>No claims submitted</h2>
             <p>You haven&apos;t filed an ownership claim for any found items yet.</p>
             <button
@@ -501,7 +524,8 @@ const DashboardPage = () => {
               style={{ marginTop: '0.75rem' }}
               onClick={() => navigate('/items')}
             >
-              Browse Found Items →
+              <span>Browse Found Items</span>
+              <ArrowRight size={13} />
             </button>
           </div>
         )}
@@ -526,7 +550,7 @@ const DashboardPage = () => {
                         />
                       ) : (
                         <div className="my-claim-placeholder">
-                          <span>📦</span>
+                          <Package size={20} />
                         </div>
                       )}
                     </div>
@@ -547,9 +571,21 @@ const DashboardPage = () => {
                       </h3>
 
                       <div className="my-claim-meta">
-                        {claim.item?.category && <span>🏷️ {claim.item.category}</span>}
-                        {claim.item?.location && <span>📍 {claim.item.location}</span>}
-                        {claim.owner?.name && <span>👤 Found by {claim.owner.name}</span>}
+                        {claim.item?.category && (
+                          <span className="meta-item">
+                            <Tag size={12} className="meta-icon" /> {claim.item.category}
+                          </span>
+                        )}
+                        {claim.item?.location && (
+                          <span className="meta-item">
+                            <MapPin size={12} className="meta-icon" /> {claim.item.location}
+                          </span>
+                        )}
+                        {claim.owner?.name && (
+                          <span className="meta-item">
+                            <User size={12} className="meta-icon" /> Found by {claim.owner.name}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -564,17 +600,17 @@ const DashboardPage = () => {
                   <div className="my-claim-status-bar">
                     {claim.status === 'PENDING' && (
                       <span className="claim-status-note status-note-pending">
-                        ⏳ Pending Owner Review
+                        <Clock size={14} /> Pending Owner Review
                       </span>
                     )}
                     {claim.status === 'APPROVED' && (
                       <span className="claim-status-note status-note-approved">
-                        🎉 Claim Approved! Contact finder: {claim.owner?.email || ''}
+                        <CheckCircle2 size={14} /> Claim Approved! Contact finder: {claim.owner?.email || ''}
                       </span>
                     )}
                     {claim.status === 'REJECTED' && (
                       <span className="claim-status-note status-note-rejected">
-                        ✕ Claim Rejected by finder
+                        <XCircle size={14} /> Claim Rejected by finder
                       </span>
                     )}
 
@@ -582,7 +618,8 @@ const DashboardPage = () => {
                       className="btn-outline btn-sm"
                       onClick={() => navigate(`/items/${claim.item?._id}`)}
                     >
-                      View Item →
+                      <span>View Item</span>
+                      <ArrowRight size={13} />
                     </button>
                   </div>
                 </div>
